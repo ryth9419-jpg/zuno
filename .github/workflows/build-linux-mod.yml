@@ -65,6 +65,8 @@ jobs:
           open(path, "w").write("\n".join(lines))
           PY
           grep -q "zuno-mod" "$apprun"
+          # appimagetool refuses files others can't read or run.
+          chmod -R a+rX "$work/squashfs-root"
           wget -q -O "$work/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x "$work/appimagetool"
           ARCH=x86_64 "$work/appimagetool" --appimage-extract-and-run "$work/squashfs-root" "$appimage"
