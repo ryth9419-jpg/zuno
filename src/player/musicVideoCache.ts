@@ -32,6 +32,8 @@ interface SavedVideo {
   byteLength: number;
   mimeType: string;
   height?: number;
+  /** The quality setting it was saved under; a higher setting later replaces it once. */
+  wantedHeight?: number;
   savedAt: number;
   usedAt: number;
   /** Auto-sync has run for this video (whatever it found). */
@@ -94,7 +96,10 @@ export function videoSaveFailedRecently(videoId: string): boolean {
 /** Queues a copy of `videoId` (the music video of `trackId`) unless it is saved already. */
 export async function wantSavedVideo(videoId: string, trackId: string): Promise<void> {
   await load();
-  if (!usesMusicVideoSaving() || index[videoId] || isSavingVideo(videoId) || videoSaveFailedRecently(videoId)) return;
+  if (!usesMusicVideoSaving() || isSavingVideo(videoId) || videoSaveFailedRecently(videoId)) return;
+  // A copy saved under a lower quality setting is replaced once; it keeps playing meanwhile.
+  const saved = index[videoId];
+  if (saved && (saved.wantedHeight ?? saved.height ?? 0) >= getMusicVideoSaveHeight()) return;
   queue.push({ videoId, trackId });
   changed();
   void pump();
@@ -107,11 +112,22 @@ async function pump(): Promise<void> {
   changed();
   const startedAt = Date.now();
   try {
-    const file = await dataSource.resolveMusicVideoFile(videoId, getMusicVideoSaveHeight());
+    const wantedHeight = getMusicVideoSaveHeight();
+    const file = await dataSource.resolveMusicVideoFile(videoId, wantedHeight);
     const byteLength = await invoke<number>("music_video_save", { url: file.url, videoId });
+    const previous = index[videoId];
     index = {
       ...index,
-      [videoId]: { byteLength, mimeType: file.mimeType, height: file.height, savedAt: Date.now(), usedAt: Date.now() },
+      [videoId]: {
+        byteLength,
+        mimeType: file.mimeType,
+        height: file.height,
+        wantedHeight,
+        savedAt: Date.now(),
+        usedAt: Date.now(),
+        // An upgrade keeps the sync already worked out for this video.
+        synced: previous?.synced,
+      },
     };
     persist();
     logInternalInfo("musicVideoCache.saved", {

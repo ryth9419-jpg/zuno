@@ -22,10 +22,14 @@ export const MAX_PER_VIDEO_OFFSET_MS = 60_000;
 const SAVE_KEY = "music-video-save";
 const SAVE_HEIGHT_KEY = "music-video-save-height";
 const SAVE_MAX_KEY = "music-video-save-max-bytes";
-export const VIDEO_SAVE_HEIGHTS = [144, 240, 360, 480, 720] as const;
-export const VIDEO_SAVE_LIMITS = [512 * 1024 ** 2, 1024 ** 3, 2 * 1024 ** 3, 5 * 1024 ** 3, 10 * 1024 ** 3] as const;
-const DEFAULT_SAVE_HEIGHT = 240;
-const DEFAULT_SAVE_MAX = 2 * 1024 ** 3;
+export const VIDEO_SAVE_HEIGHTS = [240, 360, 480, 720, 1080] as const;
+export const VIDEO_SAVE_LIMITS = [2, 5, 10, 20, 50, 100].map((gigabytes) => gigabytes * 1024 ** 3);
+/*
+ * Saved once and played from disk from then on, so a sharp copy costs data only the first time.
+ * 1080p music videos run roughly 50-150 MB each.
+ */
+const DEFAULT_SAVE_HEIGHT = 1080;
+const DEFAULT_SAVE_MAX = 20 * 1024 ** 3;
 const CHANGE_EVENT = "music-video-change";
 export const MAX_VIDEO_OFFSET_MS = 2000;
 
@@ -37,7 +41,7 @@ const isOffsetMap = (value: unknown): value is Record<string, number> =>
 const isHeight = (value: unknown): value is number =>
   typeof value === "number" && (VIDEO_SAVE_HEIGHTS as readonly number[]).includes(value);
 const isLimit = (value: unknown): value is number =>
-  typeof value === "number" && (VIDEO_SAVE_LIMITS as readonly number[]).includes(value);
+  typeof value === "number" && VIDEO_SAVE_LIMITS.includes(value);
 export const usesMusicVideoSaving = () => readLocalBooleanSetting(SAVE_KEY, true);
 export const getMusicVideoSaveHeight = () => readLocalJsonSetting(SAVE_HEIGHT_KEY, isHeight) ?? DEFAULT_SAVE_HEIGHT;
 export const getMusicVideoSaveMaxBytes = () => readLocalJsonSetting(SAVE_MAX_KEY, isLimit) ?? DEFAULT_SAVE_MAX;

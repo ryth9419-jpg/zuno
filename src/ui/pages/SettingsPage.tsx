@@ -1772,14 +1772,14 @@ export function SettingsPage({
                 <SettingToggle
                   title="Save videos for perfect sync"
                   isNew
-                  description={`The first time a song plays, a small copy of its video is saved, then lined up with the song automatically. Until then the video streams and may drift. ${savedVideos.count} saved, ${formatVideoBytes(savedVideos.bytes)}.`}
+                  description={`The first time a song plays, its video is saved to this device (in HD) and lined up with the song automatically; after that it plays from disk without using data. Until then the video streams and may drift. ${savedVideos.count} saved, ${formatVideoBytes(savedVideos.bytes)}.`}
                   checked={musicVideoSaving}
                   onCheckedChange={setMusicVideoSaving}
                 />
 
                 {musicVideoSaving && (
                   <>
-                    <SettingRow title="Saved video quality" description="Lower is smaller and lighter on data.">
+                    <SettingRow title="Saved video quality" description="Downloaded once per video, then played from disk. Raising it re-saves your videos once.">
                       {(labelId) => (
                         <Select
                           className="w-52"
