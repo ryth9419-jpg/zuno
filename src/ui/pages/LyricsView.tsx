@@ -25,6 +25,7 @@ import { logInternalWarn } from "../../internal/logging";
 import { playerController, shallowEqual, usePlayerSelector } from "../../player/playerStore";
 import { MusicVideoBackdrop } from "../components/MusicVideoBackdrop";
 import { useMusicVideoEnabled } from "../settings/musicVideo";
+import { useMusicVideoId } from "../../player/musicVideoLookup";
 import { playerUIStore, usePlayerUIState } from "../stores/playerUIStore";
 import { ArtistLinks } from "../components/ArtistLinks";
 import { TrackArtwork } from "../components/TrackArtwork";
@@ -108,6 +109,8 @@ export function LyricsView({ onClose }: LyricsViewProps) {
   const [isFollowPaused, setIsFollowPaused] = useState(false);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
+  // The song's own id plays as a still of its cover; this is its music video upload.
+  const musicVideoId = useMusicVideoId(track, musicVideoEnabled && isOnline);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Array<HTMLElement | null>>([]);
@@ -428,7 +431,7 @@ export function LyricsView({ onClose }: LyricsViewProps) {
 
   const sourceLabel = lyrics?.sourceLabel;
   const timingLabel = hasLines ? (isSynced ? "Synced" : "Unsynced") : null;
-  const showVideo = musicVideoEnabled && isOnline && track !== null && track.source !== "local";
+  const showVideo = musicVideoEnabled && isOnline && Boolean(musicVideoId);
   const emptyMessage = !isOnline
     ? "You're offline. Lyrics need a connection."
     : failed
@@ -445,7 +448,7 @@ export function LyricsView({ onClose }: LyricsViewProps) {
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {showVideo ? (
           <div data-fx="ambient" className="absolute inset-0">
-            <MusicVideoBackdrop key={track.id} videoId={track.id} isPlaying={isPlaying} />
+            <MusicVideoBackdrop key={musicVideoId} videoId={musicVideoId!} isPlaying={isPlaying} />
           </div>
         ) : track?.artworkUrl && (
           <div

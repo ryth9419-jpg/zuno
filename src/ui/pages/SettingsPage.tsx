@@ -1749,7 +1749,7 @@ export function SettingsPage({
             <SettingToggle
               title="Music video background"
               isNew
-              description="Plays the song's video, muted, behind the lyrics. Loads a second YouTube player, about 90 MB."
+              description="Plays the song's music video, muted, in the header of every page and behind the lyrics, with a fullscreen button. Streams video, so it uses more data."
               checked={musicVideoEnabled}
               onCheckedChange={setMusicVideoEnabled}
             />

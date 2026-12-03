@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 import { SearchBar } from "./SearchBar";
 import { BlurredArtwork } from "./BlurredArtwork";
 import { useAmbientArtwork } from "../stores/ambientArtworkStore";
+import { usePlayerUIState } from "../stores/playerUIStore";
+import { HeaderMusicVideo, useCurrentMusicVideo } from "./HeaderMusicVideo";
 import { Sidebar } from "./Sidebar";
 import type { Album, Playlist } from "../../datasource/types";
 
@@ -61,6 +63,9 @@ export function Layout({
   scrollKey,
 }: LayoutProps) {
   const ambientArtwork = useAmbientArtwork();
+  const musicVideo = useCurrentMusicVideo();
+  // The lyrics screen plays the same video behind itself; one player at a time.
+  const lyricsOpen = usePlayerUIState().isLyricsOpen;
   const pageContentRef = useRef<HTMLDivElement>(null);
   /** One entry per `scrollKey` ever visited this session. Ephemeral on purpose — a browser tab
    *  does not persist scroll across a reload either, and it would go stale against content that
@@ -255,7 +260,9 @@ export function Layout({
             Everything after this is positioned, so DOM order alone puts the chrome above it;
             no z-index juggling, and no stacking context that would trap the blur.
           */}
-          {ambientArtwork ? (
+          {/* The music video takes the wash's place, on every page, while a song has one. */}
+          <HeaderMusicVideo videoId={musicVideo.videoId} isPlaying={musicVideo.isPlaying} hidden={lyricsOpen} />
+          {ambientArtwork && !(musicVideo.videoId && !lyricsOpen) ? (
             <span
               key={ambientArtwork}
               className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] overflow-hidden [mask-image:linear-gradient(to_bottom,background_25%,transparent)] rounded-tl-lg"
