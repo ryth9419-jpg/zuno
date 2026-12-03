@@ -44,6 +44,31 @@ jobs:
       - name: Build AppImage
         run: npx tauri build --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
+      - name: Use system media libraries when available
+        # See packaging/linux/apprun-system-libs.sh: without this the music video stays black.
+        run: |
+          set -euo pipefail
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          test -n "$appimage"
+          work=$(mktemp -d)
+          cp "$appimage" "$work/in.AppImage" && chmod +x "$work/in.AppImage"
+          (cd "$work" && ./in.AppImage --appimage-extract >/dev/null)
+          apprun="$work/squashfs-root/AppRun"
+          grep -q 'this_dir=' "$apprun"
+          # Insert after this_dir is set, before the bundled-library hooks are sourced.
+          python3 - "$apprun" packaging/linux/apprun-system-libs.sh <<'PY'
+          import sys
+          path, snippet = sys.argv[1], open(sys.argv[2]).read()
+          lines = open(path).read().split("\n")
+          at = next(i for i, line in enumerate(lines) if line.startswith("this_dir="))
+          lines[at + 1:at + 1] = ["", snippet]
+          open(path, "w").write("\n".join(lines))
+          PY
+          grep -q "zuno-mod" "$apprun"
+          wget -q -O "$work/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$work/appimagetool"
+          ARCH=x86_64 "$work/appimagetool" --appimage-extract-and-run "$work/squashfs-root" "$appimage"
+
       - name: Publish to the mod-latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
