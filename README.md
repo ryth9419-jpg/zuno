@@ -29,6 +29,48 @@
 > Zuno is an independent, unofficial project. It is not affiliated with, authorized by,
 > sponsored by, or endorsed by YouTube or Google.
 
+## About this fork
+
+This is an **unofficial modded build** of [Zuno](https://github.com/noFAYZ/zuno) by
+[noFAYZ](https://github.com/noFAYZ), made for Linux (tested on Bazzite, GNOME, NVIDIA). It is
+based on Zuno **v1.6.0**. The changes were written with AI help (Claude) and are offered as
+suggestions to the original project. Every change is a setting you can switch off.
+
+### What's changed
+
+- **Stays signed in on Linux.** The login is also kept in a private file (readable only by you),
+  so a locked or slow keyring no longer signs you out.
+- **No more songs stuck loading.** Closing the terminal the app was started from used to crash
+  the thread that loads songs.
+- **Downloads retry by themselves.** After 15 s, 1 min, 3 min and 10 min, and as soon as you're
+  back online.
+- **Auto-download songs you play 5+ times.** There's a tick box and a progress bar at the bottom
+  left of the player.
+- **Downloads page:** sort by *Most played*, *Recently played* or *Newest downloads*, with play
+  counts and when each song was last played. The app opens on Downloads.
+- **Music video in the header of every page.** It finds the song's real music video, plays it
+  sharp (blur is optional), and has a fullscreen button with per-video **Sync** buttons.
+- **Off by default here:** the floating mini player, Last.fm, and update checks. The official
+  updater would replace this build with the official one.
+
+### Updates
+
+GitHub builds a fresh AppImage automatically every time a change is pushed to this fork. The
+latest one is always at **[Releases → mod-latest](../../releases/tag/mod-latest)**.
+
+To update, download the AppImage again and replace the old one, for example:
+
+```sh
+mkdir -p ~/AppImages && curl -L -o ~/AppImages/Zuno-mod-x86_64.AppImage \
+  https://github.com/ryth9419-jpg/zuno/releases/download/mod-latest/Zuno-mod-x86_64.AppImage \
+  && chmod +x ~/AppImages/Zuno-mod-x86_64.AppImage
+```
+
+Your downloads, play counts and settings are kept. To get the original app instead, use the
+[official releases](https://github.com/noFAYZ/zuno/releases).
+
+<br />
+
 <br />
 
 ## About
