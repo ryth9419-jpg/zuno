@@ -1,0 +1,8 @@
+{
+  "uuid": "zuno-topbar@local",
+  "name": "Zuno Top Bar Player",
+  "description": "Zuno's mini player in the top bar, to the right of the clock: a spinning cover with a progress ring and the song and artist scrolling past. Click it for a larger player with a seek bar. Size and location are adjustable in its settings.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.zuno-topbar",
+  "version": 3
+}

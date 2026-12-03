@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.zuno-topbar" path="/org/gnome/shell/extensions/zuno-topbar/">
+    <key name="panel-box" type="s">
+      <choices>
+        <choice value="left"/>
+        <choice value="center"/>
+        <choice value="right"/>
+      </choices>
+      <default>'center'</default>
+      <summary>Which part of the top bar the player sits in</summary>
+    </key>
+    <key name="panel-index" type="i">
+      <range min="-1" max="30"/>
+      <default>-1</default>
+      <summary>Position within that part (-1 = last, 0 = first)</summary>
+    </key>
+    <key name="cover-size" type="i">
+      <range min="16" max="44"/>
+      <default>26</default>
+      <summary>Cover size in pixels</summary>
+    </key>
+    <key name="text-width" type="i">
+      <range min="0" max="400"/>
+      <default>150</default>
+      <summary>Width of the song/artist text (0 hides it)</summary>
+    </key>
+    <key name="scale" type="d">
+      <range min="0.6" max="1.8"/>
+      <default>1.0</default>
+      <summary>Size of the text and buttons</summary>
+    </key>
+    <key name="show-skip-buttons" type="b">
+      <default>false</default>
+      <summary>Show previous and next buttons</summary>
+    </key>
+    <key name="show-play-button" type="b">
+      <default>false</default>
+      <summary>Show the play/pause button</summary>
+    </key>
+    <key name="spin-cover" type="b">
+      <default>true</default>
+      <summary>Spin the cover while playing</summary>
+    </key>
+    <key name="scroll-speed" type="i">
+      <range min="0" max="150"/>
+      <default>25</default>
+      <summary>Scrolling speed of the song text in pixels per second (0 = no scrolling)</summary>
+    </key>
+    <key name="click-action" type="s">
+      <choices>
+        <choice value="popup"/>
+        <choice value="raise"/>
+        <choice value="playpause"/>
+      </choices>
+      <default>'popup'</default>
+      <summary>What clicking the cover or song does</summary>
+    </key>
+  </schema>
+</schemalist>
