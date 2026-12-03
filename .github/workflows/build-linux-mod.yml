@@ -1,0 +1,61 @@
+# Builds the modded Zuno as a Linux AppImage and publishes it on this fork's "mod-latest"
+# release. Unsigned and without updater artifacts (this fork has no signing keys).
+name: Build Linux AppImage (mod)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "landing/**", "zuno-mod-source/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-linux-mod
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libssl-dev libayatana-appindicator3-dev librsvg2-dev libgtk-3-dev libsoup-3.0-dev \
+            libjavascriptcoregtk-4.1-dev libasound2-dev libdbus-1-dev cmake patchelf
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+
+      - name: Build AppImage
+        run: npx tauri build --bundles appimage --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Publish to the mod-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          test -n "$appimage"
+          cp "$appimage" Zuno-mod-x86_64.AppImage
+          notes="Unofficial modded Zuno, built from commit ${GITHUB_SHA::7}. Not affiliated with the original project."
+          if gh release view mod-latest >/dev/null 2>&1; then
+            gh release edit mod-latest --notes "$notes" --prerelease
+          else
+            gh release create mod-latest --title "Zuno mod (latest build)" --notes "$notes" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload mod-latest Zuno-mod-x86_64.AppImage --clobber
