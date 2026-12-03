@@ -448,7 +448,7 @@ export function LyricsView({ onClose }: LyricsViewProps) {
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {showVideo ? (
           <div data-fx="ambient" className="absolute inset-0">
-            <MusicVideoBackdrop key={musicVideoId} videoId={musicVideoId!} isPlaying={isPlaying} />
+            <MusicVideoBackdrop key={musicVideoId} videoId={musicVideoId!} trackId={track!.id} isPlaying={isPlaying} />
           </div>
         ) : track?.artworkUrl && (
           <div

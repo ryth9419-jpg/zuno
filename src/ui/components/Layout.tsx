@@ -261,7 +261,12 @@ export function Layout({
             no z-index juggling, and no stacking context that would trap the blur.
           */}
           {/* The music video takes the wash's place, on every page, while a song has one. */}
-          <HeaderMusicVideo videoId={musicVideo.videoId} isPlaying={musicVideo.isPlaying} hidden={lyricsOpen} />
+          <HeaderMusicVideo
+            videoId={musicVideo.videoId}
+            trackId={musicVideo.track?.id}
+            isPlaying={musicVideo.isPlaying}
+            hidden={lyricsOpen}
+          />
           {ambientArtwork && !(musicVideo.videoId && !lyricsOpen) ? (
             <span
               key={ambientArtwork}

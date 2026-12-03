@@ -3949,6 +3949,124 @@ fn offline_audio_remove(app: tauri::AppHandle, track_id: String) -> Result<(), C
     Ok(())
 }
 
+/*
+ * Saved music videos: a small, video-only copy of each song's music video, so the backdrop
+ * plays from disk (offline too) and can be kept in tight sync with the song, which a streamed
+ * YouTube frame cannot. Kept in their own folder: they are not songs, never show in Downloads
+ * and do not count against the downloads' size limit.
+ */
+fn music_video_dir(app: &tauri::AppHandle) -> Result<PathBuf, CommandError> {
+    app.path()
+        .app_data_dir()
+        .map(|path| path.join("music-videos-v1"))
+        .map_err(|error| cache_error(format!("music video directory unavailable: {error}")))
+}
+
+fn music_video_path(app: &tauri::AppHandle, video_id: &str) -> Result<PathBuf, CommandError> {
+    let safe = !video_id.is_empty()
+        && video_id.len() <= 64
+        && video_id.chars().all(|value| value.is_ascii_alphanumeric() || value == '-' || value == '_');
+    if !safe {
+        return Err(cache_error("invalid music video id"));
+    }
+    Ok(music_video_dir(app)?.join(format!("{video_id}.bin")))
+}
+
+#[tauri::command]
+async fn music_video_save(app: tauri::AppHandle, url: String, video_id: String) -> Result<u64, CommandError> {
+    let path = music_video_path(&app, &video_id)?;
+    let request_url = url::Url::parse(&url)
+        .map_err(|error| cache_error(format!("video URL parse failed: {error}")))?;
+    let total_bytes = signed_content_length(&request_url).unwrap_or(0);
+    let bytes = fetch_audio_ranged(&url, &video_id, None, |_, _| {}).await?;
+    if bytes.is_empty() || (total_bytes > 0 && bytes.len() as u64 != total_bytes) {
+        return Err(cache_error(format!(
+            "video download was incomplete: {} of {} bytes",
+            bytes.len(),
+            total_bytes
+        )));
+    }
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| cache_error(format!("music video directory creation failed: {error}")))?;
+    }
+    let temp_path = path.with_extension("tmp");
+    fs::write(&temp_path, &bytes).map_err(|error| cache_error(format!("music video write failed: {error}")))?;
+    replace_file(&temp_path, &path).map_err(|error| cache_error(format!("music video save failed: {error}")))?;
+    Ok(bytes.len() as u64)
+}
+
+#[tauri::command(async)]
+fn music_video_source(
+    app: tauri::AppHandle,
+    video_id: String,
+    mime_type: String,
+) -> Result<AudioSourcePayload, CommandError> {
+    let path = music_video_path(&app, &video_id)?;
+    let bytes = fs::read(&path).map_err(|error| cache_error(format!("music video read failed: {error}")))?;
+    let byte_length = bytes.len();
+    let server = media_server()?;
+    let key = format!("video-{video_id}");
+    store_media_item(&server.items, key.clone(), bytes, mime_type.clone())?;
+    Ok(AudioSourcePayload {
+        url: format!("{}/audio/{}", server.origin, key),
+        mime_type,
+        byte_length,
+    })
+}
+
+#[tauri::command(async)]
+fn music_video_remove(app: tauri::AppHandle, video_id: String) -> Result<(), CommandError> {
+    let path = music_video_path(&app, &video_id)?;
+    if path.exists() {
+        fs::remove_file(&path).map_err(|error| cache_error(format!("music video delete failed: {error}")))?;
+    }
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MusicVideoInfo {
+    video_id: String,
+    byte_length: u64,
+}
+
+/// Lists saved videos. Also moves in copies an earlier modded build kept among the songs
+/// (`offline-audio-v1/zv_<id>.bin`), so they are not downloaded again.
+#[tauri::command(async)]
+fn music_video_list(app: tauri::AppHandle) -> Result<Vec<MusicVideoInfo>, CommandError> {
+    let dir = music_video_dir(&app)?;
+    if let Ok(old) = fs::read_dir(offline_dir(&app)?) {
+        for entry in old.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if let Some(video_id) = name.strip_prefix("zv_").and_then(|rest| rest.strip_suffix(".bin")) {
+                if let Ok(target) = music_video_path(&app, video_id) {
+                    let _ = fs::create_dir_all(&dir);
+                    if fs::rename(entry.path(), &target).is_err() {
+                        let _ = fs::remove_file(entry.path());
+                    }
+                }
+            }
+        }
+    }
+    let Ok(read_dir) = fs::read_dir(&dir) else {
+        return Ok(Vec::new());
+    };
+    Ok(read_dir
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension().and_then(|value| value.to_str()) != Some("bin") {
+                return None;
+            }
+            Some(MusicVideoInfo {
+                video_id: path.file_stem()?.to_str()?.to_string(),
+                byte_length: entry.metadata().map(|meta| meta.len()).unwrap_or(0),
+            })
+        })
+        .collect())
+}
+
 /// The saved cover behind an `offline-artwork:<trackId>` URL, for the OS media controls.
 pub(crate) fn offline_artwork_file(app: &tauri::AppHandle, url: &str) -> Option<PathBuf> {
     let track_id = url.strip_prefix("offline-artwork:")?;
@@ -5176,6 +5294,10 @@ pub fn run() {
             offline_audio_save,
             offline_audio_source,
             offline_audio_remove,
+            music_video_save,
+            music_video_source,
+            music_video_remove,
+            music_video_list,
             offline_audio_list,
             offline_artwork_save,
             offline_artwork,

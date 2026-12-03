@@ -6552,6 +6552,57 @@ export class YouTubeMusicDataSource extends DataSource {
    * deep on one of them, which is how the category tabs get more than the handful of rows a
    * mixed search returns.
    */
+  /**
+   * A direct URL for one adaptive format of `videoId`, through the attested download client
+   * (the same path song downloads take, and the same lock, for the same reason).
+   */
+  private async resolveAdaptiveFormat(
+    videoId: string,
+    pick: (formats: any[]) => any | undefined,
+  ): Promise<{ url: string; mimeType: string; height?: number; byteLength?: number }> {
+    return this.withDownloadLock(async () => {
+      const yt = await this.getClient("download");
+      const poToken = await this.attestForTrack(yt, videoId);
+      const info = await yt.getBasicInfo(videoId, poToken ? { po_token: poToken } : undefined);
+      const formats = info.streaming_data?.adaptive_formats ?? [];
+      const format = pick(formats as any[]);
+      if (!format) {
+        const offered = (formats as any[]).map((candidate) => candidate.mime_type).filter(Boolean).slice(0, 8);
+        throw new Error(`No suitable format for ${videoId}. Offered: ${offered.join(", ") || "none"}`);
+      }
+      const url = this.withSessionClientVersion(await format.decipher(yt.session.player), yt);
+      if (!url) throw new Error(`Empty URL for ${videoId}`);
+      return {
+        url,
+        mimeType: String(format.mime_type ?? "video/webm").split(";")[0],
+        height: format.height,
+        byteLength: Number(format.content_length) || undefined,
+      };
+    });
+  }
+
+  /** A video-only file of a music video near `targetHeight`, VP9 preferred, for saving to disk. */
+  resolveMusicVideoFile(videoId: string, targetHeight: number) {
+    return this.resolveAdaptiveFormat(videoId, (formats) => {
+      const videoOnly = formats.filter((format) =>
+        typeof format.mime_type === "string" && format.mime_type.startsWith("video/") && !format.has_audio);
+      const rank = (format: any) => {
+        const height = format.height ?? 0;
+        const codec = /vp0?9/.test(format.mime_type) ? 0 : /avc1/.test(format.mime_type) ? 2 : /av01/.test(format.mime_type) ? 6 : 8;
+        return Math.abs(height - targetHeight) * 10 + (height > targetHeight ? 15 : 0) + codec;
+      };
+      return videoOnly.sort((left, right) => rank(left) - rank(right))[0];
+    });
+  }
+
+  /** The smallest audio file of `videoId`, for comparing a song with its video (auto-sync). */
+  resolveSmallestAudio(videoId: string) {
+    return this.resolveAdaptiveFormat(videoId, (formats) =>
+      formats
+        .filter((format) => typeof format.mime_type === "string" && format.mime_type.startsWith("audio/"))
+        .sort((left, right) => (left.bitrate ?? 1e9) - (right.bitrate ?? 1e9))[0]);
+  }
+
   async searchCategory(query: string, category: SearchCategory): Promise<SearchResults> {
     const normalizedQuery = query.trim();
     const empty: SearchResults = { artists: [], tracks: [], albums: [], playlists: [] };

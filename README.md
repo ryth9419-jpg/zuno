@@ -50,6 +50,11 @@ suggestions to the original project. Every change is a setting you can switch of
   counts and when each song was last played. The app opens on Downloads.
 - **Music video in the header of every page.** It finds the song's real music video, plays it
   sharp (blur is optional), and has a fullscreen button with per-video **Sync** buttons.
+- **Saved videos, synced automatically.** A video needs to be played once: a small copy
+  (240p by default) is then saved to the device, and the song and the video's soundtrack are
+  compared to line them up. From then on it plays from disk, in sync and even offline. The
+  first play streams it, so it may drift until the copy is saved. Quality and space are in
+  Settings.
 - **Off by default here:** the floating mini player, Last.fm, and update checks. The official
   updater would replace this build with the official one.
 

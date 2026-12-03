@@ -29,17 +29,19 @@ export function useCurrentMusicVideo(): { track: Track | null; videoId: string |
  */
 export function HeaderMusicVideo({
   videoId,
+  trackId,
   isPlaying,
   hidden,
 }: {
   videoId: string | null;
+  trackId: string | undefined;
   isPlaying: boolean;
   hidden?: boolean;
 }) {
   const [fullscreen, setFullscreen] = useState(false);
   const closeFullscreen = useCallback(() => setFullscreen(false), []);
 
-  if (!videoId) return null;
+  if (!videoId || !trackId) return null;
   return (
     <>
       {!fullscreen && !hidden && (
@@ -49,7 +51,7 @@ export function HeaderMusicVideo({
             aria-hidden="true"
             data-fx="ambient"
           >
-            <MusicVideoBackdrop key={videoId} videoId={videoId} isPlaying={isPlaying} />
+            <MusicVideoBackdrop key={videoId} videoId={videoId} trackId={trackId} isPlaying={isPlaying} />
           </span>
           <button
             type="button"
@@ -63,7 +65,7 @@ export function HeaderMusicVideo({
         </>
       )}
       {fullscreen && (
-        <MusicVideoFullscreen videoId={videoId} isPlaying={isPlaying} onClose={closeFullscreen} />
+        <MusicVideoFullscreen videoId={videoId} trackId={trackId} isPlaying={isPlaying} onClose={closeFullscreen} />
       )}
     </>
   );
@@ -72,10 +74,12 @@ export function HeaderMusicVideo({
 /** The video over the whole screen, sharp and letterboxed, with this video's sync nudges. */
 function MusicVideoFullscreen({
   videoId,
+  trackId,
   isPlaying,
   onClose,
 }: {
   videoId: string;
+  trackId: string;
   isPlaying: boolean;
   onClose: () => void;
 }) {
@@ -101,7 +105,7 @@ function MusicVideoFullscreen({
 
   return createPortal(
     <div className="group fixed inset-0 z-[200] bg-black" role="dialog" aria-label="Music video">
-      <MusicVideoBackdrop videoId={videoId} isPlaying={isPlaying} fit="contain" blur={false} />
+      <MusicVideoBackdrop videoId={videoId} trackId={trackId} isPlaying={isPlaying} fit="contain" blur={false} />
       <div
         className={cn(
           "absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 bg-gradient-to-t from-black/80 to-transparent px-6 pb-5 pt-12",

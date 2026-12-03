@@ -18,6 +18,14 @@ const OFFSET_KEY = "music-video-offset-ms";
 /** Per-video nudges from the fullscreen Sync buttons: intros make each video differ. */
 const PER_VIDEO_KEY = "music-video-offsets-by-id";
 export const MAX_PER_VIDEO_OFFSET_MS = 60_000;
+/** Save a small copy of each video to disk, so it plays in sync (and offline). */
+const SAVE_KEY = "music-video-save";
+const SAVE_HEIGHT_KEY = "music-video-save-height";
+const SAVE_MAX_KEY = "music-video-save-max-bytes";
+export const VIDEO_SAVE_HEIGHTS = [144, 240, 360, 480, 720] as const;
+export const VIDEO_SAVE_LIMITS = [512 * 1024 ** 2, 1024 ** 3, 2 * 1024 ** 3, 5 * 1024 ** 3, 10 * 1024 ** 3] as const;
+const DEFAULT_SAVE_HEIGHT = 240;
+const DEFAULT_SAVE_MAX = 2 * 1024 ** 3;
 const CHANGE_EVENT = "music-video-change";
 export const MAX_VIDEO_OFFSET_MS = 2000;
 
@@ -26,6 +34,13 @@ const isOffset = (value: unknown): value is number =>
 const isOffsetMap = (value: unknown): value is Record<string, number> =>
   typeof value === "object" && value !== null
   && Object.values(value).every((entry) => typeof entry === "number" && Number.isFinite(entry));
+const isHeight = (value: unknown): value is number =>
+  typeof value === "number" && (VIDEO_SAVE_HEIGHTS as readonly number[]).includes(value);
+const isLimit = (value: unknown): value is number =>
+  typeof value === "number" && (VIDEO_SAVE_LIMITS as readonly number[]).includes(value);
+export const usesMusicVideoSaving = () => readLocalBooleanSetting(SAVE_KEY, true);
+export const getMusicVideoSaveHeight = () => readLocalJsonSetting(SAVE_HEIGHT_KEY, isHeight) ?? DEFAULT_SAVE_HEIGHT;
+export const getMusicVideoSaveMaxBytes = () => readLocalJsonSetting(SAVE_MAX_KEY, isLimit) ?? DEFAULT_SAVE_MAX;
 const readEnabled = () => readLocalBooleanSetting(ENABLED_KEY, true);
 const readBlur = () => readLocalBooleanSetting(BLUR_KEY, false);
 /** Positive shows the video later than the audio. */
@@ -36,13 +51,26 @@ export const getVideoOffsetMs = (videoId: string) =>
 /** Everything to apply for one video. */
 export const getTotalVideoOffsetMs = (videoId: string) => getMusicVideoOffsetMs() + getVideoOffsetMs(videoId);
 
-export function nudgeVideoOffsetMs(videoId: string, deltaMs: number): number {
+export function setVideoOffsetMs(videoId: string, offsetMs: number): number {
   const all = readLocalJsonSetting(PER_VIDEO_KEY, isOffsetMap) ?? {};
-  const next = Math.max(-MAX_PER_VIDEO_OFFSET_MS, Math.min(MAX_PER_VIDEO_OFFSET_MS, (all[videoId] ?? 0) + deltaMs));
+  const next = Math.max(-MAX_PER_VIDEO_OFFSET_MS, Math.min(MAX_PER_VIDEO_OFFSET_MS, Math.round(offsetMs)));
   const { [videoId]: _previous, ...rest } = all;
   writeLocalJsonSetting(PER_VIDEO_KEY, next === 0 ? rest : { ...rest, [videoId]: next });
   window.dispatchEvent(new Event(CHANGE_EVENT));
   return next;
+}
+
+export const nudgeVideoOffsetMs = (videoId: string, deltaMs: number) =>
+  setVideoOffsetMs(videoId, getVideoOffsetMs(videoId) + deltaMs);
+
+export const setMusicVideoSaving = (enabled: boolean) => writeLocalBooleanSetting(SAVE_KEY, enabled, CHANGE_EVENT);
+export function setMusicVideoSaveHeight(height: number): void {
+  writeLocalJsonSetting(SAVE_HEIGHT_KEY, height);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+export function setMusicVideoSaveMaxBytes(bytes: number): void {
+  writeLocalJsonSetting(SAVE_MAX_KEY, bytes);
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 function subscribe(callback: () => void) {
@@ -69,6 +97,9 @@ export async function hydrateMusicVideoSettings(): Promise<void> {
     hydrateLocalBooleanSetting(BLUR_KEY, false, CHANGE_EVENT),
     hydrateLocalJsonSetting(OFFSET_KEY, isOffset),
     hydrateLocalJsonSetting(PER_VIDEO_KEY, isOffsetMap),
+    hydrateLocalBooleanSetting(SAVE_KEY, true, CHANGE_EVENT),
+    hydrateLocalJsonSetting(SAVE_HEIGHT_KEY, isHeight),
+    hydrateLocalJsonSetting(SAVE_MAX_KEY, isLimit),
   ]);
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
@@ -78,3 +109,8 @@ export const useMusicVideoBlur = () => useSyncExternalStore(subscribe, readBlur,
 export const useVideoOffsetMs = (videoId: string) =>
   useSyncExternalStore(subscribe, () => getVideoOffsetMs(videoId), () => 0);
 export const useMusicVideoOffsetMs = () => useSyncExternalStore(subscribe, getMusicVideoOffsetMs, () => 0);
+export const useMusicVideoSaving = () => useSyncExternalStore(subscribe, usesMusicVideoSaving, () => true);
+export const useMusicVideoSaveHeight = () =>
+  useSyncExternalStore(subscribe, getMusicVideoSaveHeight, () => DEFAULT_SAVE_HEIGHT);
+export const useMusicVideoSaveMaxBytes = () =>
+  useSyncExternalStore(subscribe, getMusicVideoSaveMaxBytes, () => DEFAULT_SAVE_MAX);

@@ -212,11 +212,20 @@ import {
 } from "../settings/lastfm";
 import { AUTO_DOWNLOAD_PLAYS, setAutoDownload, useAutoDownload } from "../settings/autoDownload";
 import { setStartOnDownloads, useStartOnDownloads } from "../settings/downloadsView";
+import { removeAllSavedVideos, useSavedVideosTotal } from "../../player/musicVideoCache";
 import {
   MAX_VIDEO_OFFSET_MS,
   setMusicVideoBlur,
   setMusicVideoEnabled,
   setMusicVideoOffsetMs,
+  setMusicVideoSaveHeight,
+  setMusicVideoSaveMaxBytes,
+  setMusicVideoSaving,
+  useMusicVideoSaveHeight,
+  useMusicVideoSaveMaxBytes,
+  useMusicVideoSaving,
+  VIDEO_SAVE_HEIGHTS,
+  VIDEO_SAVE_LIMITS,
   useMusicVideoBlur,
   useMusicVideoEnabled,
   useMusicVideoOffsetMs,
@@ -662,6 +671,10 @@ export function SettingsPage({
   const startOnDownloads = useStartOnDownloads();
   const musicVideoEnabled = useMusicVideoEnabled();
   const musicVideoBlur = useMusicVideoBlur();
+  const musicVideoSaving = useMusicVideoSaving();
+  const musicVideoSaveHeight = useMusicVideoSaveHeight();
+  const musicVideoSaveMaxBytes = useMusicVideoSaveMaxBytes();
+  const savedVideos = useSavedVideosTotal();
   const musicVideoOffsetMs = useMusicVideoOffsetMs();
   const preferredLyricsSource = usePreferredLyricsSourceId();
   const lyricsFontScale = useLyricsFontScale();
@@ -1757,6 +1770,72 @@ export function SettingsPage({
             {musicVideoEnabled && (
               <>
                 <SettingToggle
+                  title="Save videos for perfect sync"
+                  isNew
+                  description={`The first time a song plays, a small copy of its video is saved, then lined up with the song automatically. Until then the video streams and may drift. ${savedVideos.count} saved, ${formatVideoBytes(savedVideos.bytes)}.`}
+                  checked={musicVideoSaving}
+                  onCheckedChange={setMusicVideoSaving}
+                />
+
+                {musicVideoSaving && (
+                  <>
+                    <SettingRow title="Saved video quality" description="Lower is smaller and lighter on data.">
+                      {(labelId) => (
+                        <Select
+                          className="w-52"
+                          value={String(musicVideoSaveHeight)}
+                          onValueChange={(value) => setMusicVideoSaveHeight(Number(value))}
+                        >
+                          <SelectTrigger aria-labelledby={labelId}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {VIDEO_SAVE_HEIGHTS.map((height) => (
+                              <SelectItem key={height} value={String(height)}>
+                                {height}p
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </SettingRow>
+
+                    <SettingRow
+                      title="Space for saved videos"
+                      description="The least recently watched are removed to make room."
+                    >
+                      {(labelId) => (
+                        <div className="flex items-center gap-2">
+                          <Select
+                            className="w-36"
+                            value={String(musicVideoSaveMaxBytes)}
+                            onValueChange={(value) => setMusicVideoSaveMaxBytes(Number(value))}
+                          >
+                            <SelectTrigger aria-labelledby={labelId}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {VIDEO_SAVE_LIMITS.map((bytes) => (
+                                <SelectItem key={bytes} value={String(bytes)}>
+                                  {formatVideoBytes(bytes)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <button
+                            type="button"
+                            onClick={() => void removeAllSavedVideos()}
+                            className="rounded-full bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                    </SettingRow>
+                  </>
+                )}
+
+                <SettingToggle
                   title="Blur the video"
                   isNew
                   description="Softens it into a backdrop. Off shows it sharp."
@@ -2425,4 +2504,9 @@ export function SettingsPage({
       </div>
     </main>
   );
+}
+
+function formatVideoBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;
+  return `${Math.round(bytes / 1024 ** 2)} MB`;
 }
