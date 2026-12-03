@@ -114,8 +114,10 @@ function isMiniPlayerPosition(value: unknown): value is MiniPlayerPosition {
   );
 }
 
+// Off by default: the floating window is a second Zuno window, and docks that minimise/restore
+// on click then don't always pick the main one.
 function readMiniPlayerEnabled() {
-  return readLocalBooleanSetting(STORAGE_KEY, true);
+  return readLocalBooleanSetting(STORAGE_KEY, false);
 }
 
 function isMiniPlayerHoverAction(value: unknown): value is MiniPlayerHoverAction {
@@ -191,7 +193,7 @@ export async function hydrateMiniPlayerSettings() {
   ) ?? "seek";
 
   await Promise.all([
-    hydrateLocalBooleanSetting(STORAGE_KEY, true, CHANGE_EVENT),
+    hydrateLocalBooleanSetting(STORAGE_KEY, false, CHANGE_EVENT),
     hydrateLocalJsonSetting(POSITION_STORAGE_KEY, isMiniPlayerPosition),
     hydrateLocalJsonSetting(HOVER_ACTION_STORAGE_KEY, isMiniPlayerHoverAction),
     hydrateLocalJsonSetting(SKIN_STORAGE_KEY, isMiniPlayerSkinId),
@@ -341,7 +343,7 @@ export async function resetMiniPlayerPosition() {
 }
 
 export function useMiniPlayerEnabled() {
-  return useSyncExternalStore(subscribe, readMiniPlayerEnabled, () => true);
+  return useSyncExternalStore(subscribe, readMiniPlayerEnabled, () => false);
 }
 
 export function useMiniPlayerHoverAction() {

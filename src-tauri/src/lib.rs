@@ -15,7 +15,12 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 macro_rules! eprintln {
     ($($arg:tt)*) => {{
         let message = $crate::sanitize_log_message(&format!($($arg)*));
-        std::eprintln!("{}", message);
+        // Not std::eprintln!: that panics when stderr is gone (a closed terminal or pipe), and
+        // the panic took down whichever thread was logging, such as the one loading a song.
+        {
+            use std::io::Write as _;
+            let _ = writeln!(std::io::stderr(), "{}", message);
+        }
         $crate::append_log_line(format_args!("{}", message));
     }};
 }
@@ -1967,11 +1972,65 @@ fn save_youtube_music_cookie(app: &tauri::AppHandle, cookie: &str) -> Result<(),
                 message: format!("{error}; DPAPI session save failed: {io_error}"),
             })
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        // The Secret Service is often locked or slow to answer at login, and then the session
+        // was simply gone at the next launch. A private copy covers that (see load below).
+        let copied = write_linux_session_copy(app, cookie);
+        match (saved, copied) {
+            (Ok(()), _) => Ok(()),
+            (Err(error), Ok(())) => {
+                eprintln!("[internal][tauri][warn] keyring refused the session ({}); kept the private copy", error.message);
+                Ok(())
+            }
+            (Err(error), Err(copy_error)) => Err(CommandError {
+                message: format!("{}; session copy failed: {copy_error}", error.message),
+            }),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = app;
         saved
     }
+}
+
+/// A copy of the session store readable only by this user (mode 0600), beside the app's
+/// settings. Used only when the keyring can't produce the session.
+#[cfg(target_os = "linux")]
+fn linux_session_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|dir| dir.join("youtube-music-session-v1.private"))
+        .map_err(|error| format!("app data directory unavailable: {error}"))
+}
+
+#[cfg(target_os = "linux")]
+fn write_linux_session_copy(app: &tauri::AppHandle, cookie: &str) -> Result<(), String> {
+    use std::io::Write as _;
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let path = linux_session_file(app)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let temp_path = path.with_extension("tmp");
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&temp_path)
+        .map_err(|error| error.to_string())?;
+    file.write_all(cookie.as_bytes()).map_err(|error| error.to_string())?;
+    drop(file);
+    replace_file(&temp_path, &path).map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn load_linux_session_copy(app: &tauri::AppHandle) -> Option<String> {
+    let path = linux_session_file(app).ok()?;
+    let contents = fs::read_to_string(path).ok()?;
+    (!contents.trim().is_empty()).then_some(contents)
 }
 
 /// Where the session goes when Credential Manager refuses a write, as some machines do with
@@ -2199,6 +2258,16 @@ fn read_stored_youtube_music_cookie(app: &tauri::AppHandle) -> Result<Option<Str
         #[cfg(windows)]
         if !matches!(stored, Ok(Some(_))) {
             if let Some(cookie) = load_dpapi_session(app)? {
+                return Ok(Some(cookie));
+            }
+        }
+        #[cfg(target_os = "linux")]
+        if !matches!(stored, Ok(Some(_))) {
+            if let Some(cookie) = load_linux_session_copy(app) {
+                match &stored {
+                    Err(error) => eprintln!("[internal][tauri][warn] keyring unavailable ({}); using the private session copy", error.message),
+                    _ => eprintln!("[internal][tauri][warn] keyring returned no session; using the private session copy"),
+                }
                 return Ok(Some(cookie));
             }
         }

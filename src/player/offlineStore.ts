@@ -379,6 +379,7 @@ export function queueDownloads(tracks: Track[]): void {
 
 /** Drops a track from the download list: queued, in flight, or failed. */
 export function cancelDownload(trackId: string): void {
+  clearLaterRetry(trackId);
   pendingTracks.delete(trackId);
   const { [trackId]: _dropped, ...pending } = state.pending;
   const { [trackId]: _dismissed, ...failed } = state.failed;
@@ -419,6 +420,54 @@ export async function removeAllDownloads(): Promise<void> {
 const pendingTracks = new Map<string, Track>();
 /** Tracks already given their one automatic retry (#216). */
 const retriedTracks = new Set<string>();
+
+/*
+ * Later retries, after the immediate one above has also failed. On a flaky connection (a phone
+ * hotspot, say) a drop-out usually clears within minutes, so a failed download gets a few more
+ * tries before it is left for the user. A song YouTube refused outright gets just one late try.
+ */
+const LATER_RETRY_DELAYS_MS = [15_000, 60_000, 180_000, 600_000];
+const laterRetryCounts = new Map<string, number>();
+const laterRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+function clearLaterRetry(trackId: string): void {
+  const timer = laterRetryTimers.get(trackId);
+  if (timer) clearTimeout(timer);
+  laterRetryTimers.delete(trackId);
+  laterRetryCounts.delete(trackId);
+}
+
+function scheduleLaterRetry(trackId: string, message: string): void {
+  const refused = /no playable audio|unable to resolve a playable/i.test(message);
+  const delays = refused ? LATER_RETRY_DELAYS_MS.slice(-1) : LATER_RETRY_DELAYS_MS;
+  const attempt = laterRetryCounts.get(trackId) ?? 0;
+  if (attempt >= delays.length) {
+    laterRetryCounts.delete(trackId);
+    return;
+  }
+  laterRetryCounts.set(trackId, attempt + 1);
+  const existing = laterRetryTimers.get(trackId);
+  if (existing) clearTimeout(existing);
+  laterRetryTimers.set(trackId, setTimeout(() => {
+    laterRetryTimers.delete(trackId);
+    logInternalInfo("offlineStore.download later retry", { trackId, attempt: attempt + 1 });
+    retryDownload(trackId);
+  }, delays[attempt]));
+}
+
+if (typeof window !== "undefined") {
+  // Back online: try every failed download again straight away.
+  window.addEventListener("online", () => {
+    setTimeout(() => {
+      for (const trackId of Object.keys(state.failed)) {
+        const timer = laterRetryTimers.get(trackId);
+        if (timer) clearTimeout(timer);
+        laterRetryTimers.delete(trackId);
+        retryDownload(trackId);
+      }
+    }, 3_000);
+  });
+}
 
 async function pump(): Promise<void> {
   /*
@@ -467,6 +516,7 @@ async function pump(): Promise<void> {
         }
         logInternalInfo("offlineStore.download complete", { trackId, byteLength });
         retriedTracks.delete(trackId);
+        clearLaterRetry(trackId);
         const hasArtwork = await saveArtwork(track);
         pendingTracks.delete(trackId);
         {
@@ -508,6 +558,7 @@ async function pump(): Promise<void> {
         retriedTracks.delete(trackId);
         logInternalError("offlineStore.download failed", error, { trackId });
         setState({ downloadingId: null, progress: null, failed: { ...state.failed, [trackId]: message } });
+        scheduleLaterRetry(trackId, message);
       }
     }
   } finally {

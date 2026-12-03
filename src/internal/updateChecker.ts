@@ -1,6 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
+import { IS_MOD_BUILD } from "./modBuild";
 import { logInternalError } from "./logging";
 
 const RELEASE_TAG_PREFIX = "v";
@@ -70,6 +71,7 @@ async function checkViaGithubApi(): Promise<UpdateInfo | null> {
 }
 
 export async function checkForUpdates(): Promise<UpdateInfo | null> {
+  if (IS_MOD_BUILD) return null;
   const isMacOS =
     typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
 

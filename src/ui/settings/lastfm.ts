@@ -13,7 +13,7 @@ const CHANGE_EVENT = "lastfm-settings-change";
 const readLastFmHidden = () => readLocalBooleanSetting(HIDDEN_KEY, false);
 
 function readLastFmScrobblingEnabled() {
-  return readLocalBooleanSetting(STORAGE_KEY, true);
+  return readLocalBooleanSetting(STORAGE_KEY, false);
 }
 
 function subscribe(callback: () => void) {
@@ -36,7 +36,7 @@ export function setLastFmHidden(hidden: boolean) {
 
 export async function hydrateLastFmSettings() {
   await Promise.all([
-    hydrateLocalBooleanSetting(STORAGE_KEY, true, CHANGE_EVENT),
+    hydrateLocalBooleanSetting(STORAGE_KEY, false, CHANGE_EVENT),
     hydrateLocalBooleanSetting(HIDDEN_KEY, false, CHANGE_EVENT),
   ]);
 }
@@ -46,5 +46,5 @@ export function useLastFmHidden() {
 }
 
 export function useLastFmScrobblingEnabled() {
-  return useSyncExternalStore(subscribe, readLastFmScrobblingEnabled, () => true);
+  return useSyncExternalStore(subscribe, readLastFmScrobblingEnabled, () => false);
 }

@@ -73,8 +73,11 @@ function subscribe(callback: () => void) {
   };
 }
 
+/** Last.fm is opt-in: most listeners don't use it, so its button starts hidden. */
+const defaultVisible = (item: ToolbarItem) => item !== "lastfm";
+
 export function readToolbarItemVisible(item: ToolbarItem): boolean {
-  return readLocalBooleanSetting(STORAGE_KEYS[item], true);
+  return readLocalBooleanSetting(STORAGE_KEYS[item], defaultVisible(item));
 }
 
 export function setToolbarItemVisible(item: ToolbarItem, visible: boolean) {
@@ -82,11 +85,12 @@ export function setToolbarItemVisible(item: ToolbarItem, visible: boolean) {
 }
 
 export function useToolbarItemVisible(item: ToolbarItem): boolean {
-  return useSyncExternalStore(subscribe, () => readToolbarItemVisible(item), () => true);
+  return useSyncExternalStore(subscribe, () => readToolbarItemVisible(item), () => defaultVisible(item));
 }
 
 export async function hydrateToolbarItemSettings() {
   await Promise.all(
-    Object.values(STORAGE_KEYS).map((key) => hydrateLocalBooleanSetting(key, true, CHANGE_EVENT)),
+    (Object.keys(STORAGE_KEYS) as ToolbarItem[]).map((item) =>
+      hydrateLocalBooleanSetting(STORAGE_KEYS[item], defaultVisible(item), CHANGE_EVENT)),
   );
 }
