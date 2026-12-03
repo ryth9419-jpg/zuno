@@ -26,9 +26,9 @@ export const VIDEO_SAVE_HEIGHTS = [240, 360, 480, 720, 1080] as const;
 export const VIDEO_SAVE_LIMITS = [2, 5, 10, 20, 50, 100].map((gigabytes) => gigabytes * 1024 ** 3);
 /*
  * Saved once and played from disk from then on, so a sharp copy costs data only the first time.
- * 1080p music videos run roughly 50-150 MB each.
+ * 720p is sharp in the header and fullscreen alike; 1080p is there for those who want it.
  */
-const DEFAULT_SAVE_HEIGHT = 1080;
+const DEFAULT_SAVE_HEIGHT = 720;
 const DEFAULT_SAVE_MAX = 20 * 1024 ** 3;
 const CHANGE_EVENT = "music-video-change";
 export const MAX_VIDEO_OFFSET_MS = 2000;

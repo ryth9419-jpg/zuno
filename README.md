@@ -50,8 +50,8 @@ suggestions to the original project. Every change is a setting you can switch of
   counts and when each song was last played. The app opens on Downloads.
 - **Music video in the header of every page.** It finds the song's real music video, plays it
   sharp (blur is optional), and has a fullscreen button with per-video **Sync** buttons.
-- **Saved videos, synced automatically.** A video needs to be played once: a copy (1080p by
-  default) is then saved to the device, and the song and the video's soundtrack are compared to
+- **Saved videos, synced automatically.** A video needs to be played once: a copy (720p by
+  default, 1080p optional) is then saved to the device, and the song and the video's soundtrack are compared to
   line them up. From then on it plays from disk forever, in sync, even offline, with no more
   data used. The first play may stream it until the copy is saved. Quality and space (20 GB by
   default) are in Settings.

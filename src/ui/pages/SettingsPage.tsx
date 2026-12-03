@@ -1772,7 +1772,7 @@ export function SettingsPage({
                 <SettingToggle
                   title="Save videos for perfect sync"
                   isNew
-                  description={`The first time a song plays, its video is saved to this device (in HD) and lined up with the song automatically; after that it plays from disk without using data. Until then the video streams and may drift. ${savedVideos.count} saved, ${formatVideoBytes(savedVideos.bytes)}.`}
+                  description={`The first time a song plays, its video is saved to this device (720p unless changed below) and lined up with the song automatically; after that it plays from disk without using data. Until then the video streams and may drift. ${savedVideos.count} saved, ${formatVideoBytes(savedVideos.bytes)}.`}
                   checked={musicVideoSaving}
                   onCheckedChange={setMusicVideoSaving}
                 />
