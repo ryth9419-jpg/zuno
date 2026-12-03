@@ -16,6 +16,7 @@ import {
   queueDownload,
 } from "./offlineStore";
 import { AUTO_DOWNLOAD_PLAYS, usesAutoDownload } from "../ui/settings/autoDownload";
+import { recordPlayStat } from "./playStats";
 import { isOnline } from "../internal/connectivity";
 import { findPlayableIndex } from "./playableIndex";
 import { hasPreloadDeck } from "./preloadDeck";
@@ -1774,9 +1775,13 @@ export class PlayerController {
    * ponytail: counts the 500-entry play history, so a song played rarely over months never
    * qualifies; keep a per-track counter if that matters.
    */
-  private autoDownload(track: Track): void {
+  private autoDownload(track: Track, countedPlays: number): void {
     if (!usesAutoDownload() || track.source === "local" || getOfflineStatus(track.id) !== "absent") return;
-    const plays = getPlayHistory().filter((entry) => entry.track.id === track.id).length;
+    // The history log is capped, so the per-song count is the better number once it exists.
+    const plays = Math.max(
+      countedPlays,
+      getPlayHistory().filter((entry) => entry.track.id === track.id).length,
+    );
     if (plays >= AUTO_DOWNLOAD_PLAYS) queueDownload(track);
   }
 
@@ -1784,7 +1789,8 @@ export class PlayerController {
     // The timestamped log is what the History page reads; this array stays untouched because
     // skip-back and recommendation filtering both walk it.
     recordPlay(track);
-    this.autoDownload(track);
+    const { plays } = recordPlayStat(track.id);
+    this.autoDownload(track, plays);
 
     if (this.state.history[this.state.history.length - 1]?.id === track.id) {
       return this.state.history;

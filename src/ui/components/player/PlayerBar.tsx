@@ -6,6 +6,7 @@ import { PlayActiveIcon, QueuePanelIcon } from "@/ui/icons";
 import { tauriFetch } from "../../../datasource/youtube/tauriFetch";
 import { setOnline, useOnline } from "../../../internal/connectivity";
 import { TrackInfo } from "./TrackInfo";
+import { AutoDownloadStatus } from "./AutoDownloadStatus";
 import { PlaybackControls } from "./PlaybackControls";
 import { SeekBar } from "./SeekBar";
 import { DownloadButton } from "./DownloadButton";
@@ -189,6 +190,7 @@ export function PlayerBar({ onToggleLyrics, onToggleQueue, isQueueOpen, onConnec
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
           <div className="min-w-0">
             <TrackInfo />
+            <AutoDownloadStatus />
           </div>
 
           {/* Compact: the seek bar tucks under the controls, in the centre column only, so

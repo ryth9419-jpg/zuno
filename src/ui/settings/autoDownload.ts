@@ -5,12 +5,12 @@ import {
   writeLocalBooleanSetting,
 } from "../../internal/durableLocalSetting";
 
-/** Saves a song for offline once it has been played this often (#217). Off by default: it uses disk on its own. */
+/** Saves a song for offline once it has been played this often (#217). On in this build. */
 export const AUTO_DOWNLOAD_PLAYS = 5;
 const STORAGE_KEY = "auto-download-enabled";
 const CHANGE_EVENT = "auto-download-change";
 
-export const usesAutoDownload = () => readLocalBooleanSetting(STORAGE_KEY, false);
+export const usesAutoDownload = () => readLocalBooleanSetting(STORAGE_KEY, true);
 
 function subscribe(callback: () => void) {
   window.addEventListener(CHANGE_EVENT, callback);
@@ -26,9 +26,9 @@ export function setAutoDownload(enabled: boolean): void {
 }
 
 export async function hydrateAutoDownload(): Promise<void> {
-  await hydrateLocalBooleanSetting(STORAGE_KEY, false, CHANGE_EVENT);
+  await hydrateLocalBooleanSetting(STORAGE_KEY, true, CHANGE_EVENT);
 }
 
 export function useAutoDownload(): boolean {
-  return useSyncExternalStore(subscribe, usesAutoDownload, () => false);
+  return useSyncExternalStore(subscribe, usesAutoDownload, () => true);
 }

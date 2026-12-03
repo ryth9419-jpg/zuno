@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { readStartOnDownloads } from "./settings/downloadsView";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Album, Artist, Playlist, SearchResults, Track } from "../datasource/types";
@@ -364,15 +365,35 @@ export default function App() {
       });
   }, [playerUIState.isLyricsFullscreen]);
 
-  const [tabs, setTabs] = useState<Tab[]>(
-    () => restoredSession?.tabs.map(stripNavigationHistory) ?? [{ id: "1", view: "home" }],
-  );
-  const [activeTabId, setActiveTabId] = useState(
-    () => restoredSession?.activeTabId ?? "1",
-  );
-  const [nextTabId, setNextTabId] = useState(
-    () => restoredSession?.nextTabId ?? 2,
-  );
+  /*
+   * With "Open on Downloads" on, launch shows the Downloads page: an existing Browse tab is
+   * pointed at it, otherwise one is added. Restored tabs are kept either way.
+   */
+  const [startup] = useState(() => {
+    const restoredTabs = restoredSession?.tabs.map(stripNavigationHistory) ?? [{ id: "1", view: "home" } as Tab];
+    const restoredNext = restoredSession?.nextTabId ?? 2;
+    const restoredActive = restoredSession?.activeTabId ?? "1";
+    if (!readStartOnDownloads()) {
+      return { tabs: restoredTabs, activeTabId: restoredActive, nextTabId: restoredNext };
+    }
+    const browse = restoredTabs.find((tab) => tab.view === "browse");
+    if (browse) {
+      return {
+        tabs: restoredTabs.map((tab) => (tab.id === browse.id ? { ...tab, browseTab: "downloads" } : tab)),
+        activeTabId: browse.id,
+        nextTabId: restoredNext,
+      };
+    }
+    const id = restoredNext.toString();
+    return {
+      tabs: [...restoredTabs, { id, view: "browse", title: "Browse", browseTab: "downloads" } as Tab],
+      activeTabId: id,
+      nextTabId: restoredNext + 1,
+    };
+  });
+  const [tabs, setTabs] = useState<Tab[]>(() => startup.tabs);
+  const [activeTabId, setActiveTabId] = useState(() => startup.activeTabId);
+  const [nextTabId, setNextTabId] = useState(() => startup.nextTabId);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   /*
    * The sidebar is a fixed icon rail. 72px sits below the Sidebar's own text-hide threshold,

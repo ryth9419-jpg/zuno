@@ -16,6 +16,13 @@ import type { LibraryController } from "../../player/LibraryController";
 import type { PlayerControllerActions } from "../../player/playerStore";
 import { logInternalError } from "../../internal/logging";
 import { removeAllDownloads, useOfflineState } from "../../player/offlineStore";
+import { usePlayStats, type PlayStat } from "../../player/playStats";
+import {
+  DOWNLOADS_SORT_LABELS,
+  setDownloadsSort,
+  useDownloadsSort,
+  type DownloadsSort,
+} from "../settings/downloadsView";
 import { BrowseShelves } from "../components/BrowseShelves";
 import { TrackRow } from "../components/TrackRow";
 import { useTrackContextMenu } from "../components/TrackContextMenu";
@@ -80,10 +87,23 @@ export function BrowsePage({
   const target: BrowseTarget = drillDown[drillDown.length - 1]
     ?? (surface === "downloads" ? "explore" : surface);
   const offline = useOfflineState();
-  const downloads = useMemo(
-    () => Object.values(offline.entries).sort((left, right) => right.downloadedAt - left.downloadedAt),
-    [offline.entries],
-  );
+  const downloadsSort = useDownloadsSort();
+  const playStats = usePlayStats();
+  const downloads = useMemo(() => {
+    const stat = (id: string) => playStats[id];
+    const byDownloaded = (left: { downloadedAt: number }, right: { downloadedAt: number }) =>
+      right.downloadedAt - left.downloadedAt;
+    return Object.values(offline.entries).sort((left, right) => {
+      if (downloadsSort === "plays") {
+        const difference = (stat(right.track.id)?.plays ?? 0) - (stat(left.track.id)?.plays ?? 0);
+        if (difference !== 0) return difference;
+      } else if (downloadsSort === "recent") {
+        const difference = (stat(right.track.id)?.lastPlayedAt ?? 0) - (stat(left.track.id)?.lastPlayedAt ?? 0);
+        if (difference !== 0) return difference;
+      }
+      return byDownloaded(left, right);
+    });
+  }, [offline.entries, downloadsSort, playStats]);
   /*
    * Songs still arriving, listed above the finished ones. Without these the tab looks empty
    * for as long as a download takes, which is exactly when you go looking at it.
@@ -199,7 +219,33 @@ export function BrowsePage({
                   : ""}
 
               </p>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                {downloads.length > 1 && (
+                  <div
+                    role="radiogroup"
+                    aria-label="Sort downloads"
+                    className="flex items-center gap-0.5 rounded-full border border-border bg-card/40 p-0.5"
+                  >
+                    {(Object.keys(DOWNLOADS_SORT_LABELS) as DownloadsSort[]).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        role="radio"
+                        aria-checked={downloadsSort === mode}
+                        onClick={() => setDownloadsSort(mode)}
+                        className={cn(
+                          "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          downloadsSort === mode
+                            ? "bg-primary/15 text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {DOWNLOADS_SORT_LABELS[mode]}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {downloads.length > 0 && (
                   <>
                     <button
@@ -295,7 +341,7 @@ export function BrowsePage({
                   showRating
                   trailing={
                     <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {formatSize(entry.byteLength)}
+                      {describePlays(playStats[entry.track.id], downloadsSort) ?? formatSize(entry.byteLength)}
                     </span>
                   }
                 />
@@ -332,4 +378,23 @@ export function BrowsePage({
       )}
     </div>
   );
+}
+
+/** "12 plays · 3h ago" for the sorts that are about listening; null keeps the file size. */
+function describePlays(stat: PlayStat | undefined, sort: DownloadsSort): string | null {
+  if (sort === "downloaded") return null;
+  if (!stat || stat.plays === 0) return "Not played yet";
+  const plays = `${stat.plays} ${stat.plays === 1 ? "play" : "plays"}`;
+  return `${plays} · ${timeAgo(stat.lastPlayedAt)}`;
+}
+
+function timeAgo(at: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() - at) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(at).toLocaleDateString();
 }

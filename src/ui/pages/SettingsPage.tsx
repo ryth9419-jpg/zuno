@@ -211,6 +211,7 @@ import {
   useLastFmScrobblingEnabled,
 } from "../settings/lastfm";
 import { AUTO_DOWNLOAD_PLAYS, setAutoDownload, useAutoDownload } from "../settings/autoDownload";
+import { setStartOnDownloads, useStartOnDownloads } from "../settings/downloadsView";
 import {
   MAX_VIDEO_OFFSET_MS,
   setMusicVideoBlur,
@@ -658,6 +659,7 @@ export function SettingsPage({
   const audioEngineMode = useAudioEngineMode();
   const youtubeScrobbling = useYouTubeScrobbling();
   const autoDownload = useAutoDownload();
+  const startOnDownloads = useStartOnDownloads();
   const musicVideoEnabled = useMusicVideoEnabled();
   const musicVideoBlur = useMusicVideoBlur();
   const musicVideoOffsetMs = useMusicVideoOffsetMs();
@@ -1692,9 +1694,16 @@ export function SettingsPage({
             <SettingToggle
               title="Download songs you play often"
               isNew
-              description={`Saves a song for offline after ${AUTO_DOWNLOAD_PLAYS} plays. Progress shows on the downloads button.`}
+              description={`Saves a song for offline after ${AUTO_DOWNLOAD_PLAYS} plays. Progress shows at the bottom left of the player.`}
               checked={autoDownload}
               onCheckedChange={setAutoDownload}
+            />
+
+            <SettingToggle
+              title="Open on Downloads"
+              description="Start on your downloaded songs, sorted by how often you play them."
+              checked={startOnDownloads}
+              onCheckedChange={setStartOnDownloads}
             />
           </section>
 

@@ -21,6 +21,8 @@ import { hydrateAudioEngineMode } from "./ui/settings/audioEngine";
 import { hydrateEqualizer } from "./ui/settings/equalizer";
 import { hydrateVolumeNormalization } from "./ui/settings/volumeNormalization";
 import { hydrateAutoDownload } from "./ui/settings/autoDownload";
+import { hydrateDownloadsViewSettings } from "./ui/settings/downloadsView";
+import { hydratePlayStats } from "./player/playStats";
 import { hydrateMusicVideoSettings } from "./ui/settings/musicVideo";
 import { hydrateHiddenPlaylists } from "./ui/settings/hiddenPlaylists";
 import { hydratePinnedPlaylists } from "./ui/settings/pinnedPlaylists";
@@ -85,6 +87,8 @@ void Promise.all([
   hydrateEqualizer(),
   hydrateVolumeNormalization(),
   hydrateAutoDownload(),
+  hydrateDownloadsViewSettings(),
+  hydratePlayStats(),
   hydrateMusicVideoSettings(),
   hydrateHiddenPlaylists(),
   hydratePinnedPlaylists(),
