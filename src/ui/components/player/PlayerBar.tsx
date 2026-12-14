@@ -7,6 +7,8 @@ import { tauriFetch } from "../../../datasource/youtube/tauriFetch";
 import { setOnline, useOnline } from "../../../internal/connectivity";
 import { TrackInfo } from "./TrackInfo";
 import { AutoDownloadStatus } from "./AutoDownloadStatus";
+import { PhoneTransport } from "./PhoneTransport";
+import { IS_PHONE } from "../../../internal/phone";
 import { PlaybackControls } from "./PlaybackControls";
 import { SeekBar } from "./SeekBar";
 import { DownloadButton } from "./DownloadButton";
@@ -185,8 +187,17 @@ export function PlayerBar({ onToggleLyrics, onToggleQueue, isQueueOpen, onConnec
         onClick={handlePlayerBarClick}
       >
         {/* Expanded: the seek bar spans the full bar above everything. */}
-        {!compactPlayerBar && <SeekBar />}
+        {(IS_PHONE || !compactPlayerBar) && <SeekBar />}
 
+        {IS_PHONE ? (
+          // Android: the song (tap it for lyrics and the video) and three buttons.
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <TrackInfo />
+            </div>
+            <PhoneTransport />
+          </div>
+        ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">
           <div className="min-w-0">
             <TrackInfo />
@@ -235,6 +246,7 @@ export function PlayerBar({ onToggleLyrics, onToggleQueue, isQueueOpen, onConnec
             <VolumeControl />
           </div>
         </div>
+        )}
       </div>
     </>
   );

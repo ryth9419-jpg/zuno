@@ -3,6 +3,10 @@ import ReactDOM from "react-dom/client";
 import App from "./ui/App";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import "./ui/styles/global.css";
+import "./ui/styles/phone.css";
+import { IS_PHONE } from "./internal/phone";
+import { MotionConfig } from "motion/react";
+import { startAndroidMediaBridge } from "./player/androidMedia";
 import { logInternalError, logInternalInfo } from "./internal/logging";
 import { applyPaperPcMode, hydratePaperPcMode } from "./ui/settings/paperPcMode";
 import { applyTheme, hydrateTheme, watchSystemTheme } from "./ui/settings/theme";
@@ -128,10 +132,15 @@ window.addEventListener("unhandledrejection", (event) => {
  * job is to make sure a render error leaves something on screen with a button on it rather
  * than a blank window — a desktop shell has no address bar to reload from.
  */
+startAndroidMediaBridge();
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary label="Zuno">
-      <App />
+      {/* Android: no animations; they cost frames and battery on a phone. */}
+      <MotionConfig reducedMotion={IS_PHONE ? "always" : "never"}>
+        <App />
+      </MotionConfig>
     </ErrorBoundary>
   </React.StrictMode>,
 );

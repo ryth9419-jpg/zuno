@@ -49,7 +49,7 @@ export function HeaderMusicVideo({
           <span
             className="pointer-events-none absolute inset-x-0 top-0 h-[22rem] overflow-hidden rounded-tl-lg [mask-image:linear-gradient(to_bottom,black_55%,transparent)]"
             aria-hidden="true"
-            data-fx="ambient"
+            data-fx="video"
           >
             <MusicVideoBackdrop key={videoId} videoId={videoId} trackId={trackId} isPlaying={isPlaying} />
           </span>

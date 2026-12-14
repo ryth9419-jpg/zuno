@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { IS_PHONE } from "../../internal/phone";
 import {
   hydrateLocalJsonSetting,
   readLocalJsonSetting,
@@ -29,8 +30,9 @@ import {
  * streamed track and plays it on the IFrame deck instead, costing that one track a subframe.
  * `iframe` stays selectable for anyone who wants Google's player for everything.
  */
-// ponytail: `native` is retired; a stored "native" fails validation and reads back as the default.
-export type AudioEngineMode = "iframe" | "rust";
+// ponytail: `native` is retired on desktop; a stored "native" reads back as the default there.
+// Android has no Rust player, so it uses `native` (an <audio> element) unless set to the iframe.
+export type AudioEngineMode = "iframe" | "rust" | "native";
 
 const STORAGE_KEY = "audio-engine-mode";
 /** Exported so `AudioEngine` can free its decks the moment the mode stops being `iframe`. */
@@ -53,7 +55,14 @@ export const AUDIO_ENGINE_MODES: ReadonlyArray<{
     label: "YouTube player",
     hint: "Google's own player for everything. Runs a hidden youtube.com frame, ~90 MB.",
   },
-];
+].flatMap((option) =>
+  !IS_PHONE || option.value === "iframe"
+    ? [option as { value: AudioEngineMode; label: string; hint: string }]
+    : [{
+      value: "native" as const,
+      label: "Phone player",
+      hint: "Plays in the app. Light, and keeps playing with the screen off.",
+    }]);
 
 function isAudioEngineMode(value: unknown): value is AudioEngineMode {
   return value === "iframe" || value === "rust";
@@ -69,6 +78,8 @@ function readMode(): AudioEngineMode {
   if (cachedMode === null) {
     cachedMode = readLocalJsonSetting(STORAGE_KEY, isAudioEngineMode) ?? DEFAULT_MODE;
   }
+  // The phone build has no Rust player: anything but the YouTube player means <audio>.
+  if (IS_PHONE && cachedMode !== "iframe") return "native";
   return cachedMode;
 }
 

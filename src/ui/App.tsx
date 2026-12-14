@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { IS_PHONE } from "../internal/phone";
+import { PhoneTopBar } from "./components/PhoneTopBar";
 import { readStartOnDownloads } from "./settings/downloadsView";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { invoke } from "@tauri-apps/api/core";
@@ -530,6 +532,11 @@ export default function App() {
       }
 
       if (!active) return;
+      // The desktop welcome tour points at a tab bar and sidebar the phone layout doesn't have.
+      if (IS_PHONE) {
+        markOnboardingComplete(false);
+        return;
+      }
       setOnboardingComplete(false);
       setOnboardingStep("open-search");
       setShowOnboardingWelcome(true);
@@ -659,7 +666,8 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     void resolveReleaseNoteVersion().then((version) => {
-      if (!cancelled) setReleaseNoteVersion(version);
+      // The phone build skips the desktop "What's new" popup.
+      if (!cancelled && !IS_PHONE) setReleaseNoteVersion(version);
     });
     return () => {
       cancelled = true;
@@ -1502,6 +1510,42 @@ export default function App() {
     };
   }, [loadingScreenState, showKeychainNotice, showOnboardingWelcome]);
 
+  /*
+   * Android Back: closes search or lyrics, then steps back through the page history, then closes
+   * a Settings/Downloads page. Answers false at the first page, and the app goes to the
+   * background with the music still playing.
+   */
+  const phoneCloseableTab = Boolean(
+    activeTab && activeTab.view !== "home" && !tabManager.isOnlyTab(activeTab.id) && tabs.length > 1,
+  );
+  const phoneCanGoBack =
+    isSearchOpen || playerUIState.isLyricsOpen || canNavigateBack || phoneCloseableTab;
+  const phoneBack = (): boolean => {
+    if (isSearchOpen) {
+      setIsSearchOpen(false);
+      return true;
+    }
+    if (playerUIState.isLyricsOpen) {
+      playerUIStore.setLyricsOpen(false);
+      return true;
+    }
+    if (canNavigateBack) {
+      handleNavigateBack();
+      return true;
+    }
+    if (phoneCloseableTab && activeTab) {
+      handleCloseTab(activeTab.id);
+      return true;
+    }
+    return false;
+  };
+  const phoneBackRef = useRef(phoneBack);
+  phoneBackRef.current = phoneBack;
+  useEffect(() => {
+    if (!IS_PHONE) return;
+    (window as Window & { __zunoBack?: () => boolean }).__zunoBack = () => phoneBackRef.current();
+  }, []);
+
   const handleToggleLyrics = () => {
     if (playerUIState.isLyricsOpen) {
       playerUIStore.setLyricsOpen(false);
@@ -2010,7 +2054,23 @@ useEffect(() => {
     /> */}
       {/* Dropped entirely in full-screen lyrics, not just visually hidden: the window is
           real OS fullscreen at that point, so there is no frame left to drag or minimize. */}
-      {!playerUIState.isLyricsFullscreen && (
+      {!playerUIState.isLyricsFullscreen && IS_PHONE && (
+        <PhoneTopBar
+          canGoBack={phoneCanGoBack}
+          onBack={() => void phoneBack()}
+          onSearch={() => setIsSearchOpen(true)}
+          onDownloads={() => handleOpenBrowse("downloads")}
+          onSettings={handleOpenSettings}
+          active={
+            activeTab?.view === "settings"
+              ? "settings"
+              : activeTab?.view === "browse" && activeTab.browseTab === "downloads"
+                ? "downloads"
+                : null
+          }
+        />
+      )}
+      {!playerUIState.isLyricsFullscreen && !IS_PHONE && (
       <TitleBar
         tabs={tabs}
         activeTabId={activeTabId}
@@ -2041,14 +2101,14 @@ useEffect(() => {
           onNavigateAlbum={handleNavigateAlbum}
           onNavigatePlaylist={handleNavigatePlaylist}
           onOpenDownloads={() => handleOpenBrowse("downloads")}
-          showSearchBar={activeTab?.view !== "settings" && !playerUIState.isLyricsOpen}
+          showSearchBar={!IS_PHONE && activeTab?.view !== "settings" && !playerUIState.isLyricsOpen}
           onOpenSearch={() => setIsSearchOpen(true)}
           canGoBack={canNavigateBack}
           canGoForward={canNavigateForward}
           onNavigateBack={handleNavigateBack}
           onNavigateForward={handleNavigateForward}
           fullBleedContent={playerUIState.isLyricsOpen}
-          hideSidebar={playerUIState.isLyricsFullscreen}
+          hideSidebar={IS_PHONE || playerUIState.isLyricsFullscreen}
           showTransientScrollbar={
             !playerUIState.isLyricsOpen
             && (activeTab?.view === "playlist" || activeTab?.view === "album")

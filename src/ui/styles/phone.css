@@ -1,0 +1,45 @@
+/*
+ * Android: plain black, everything a little smaller, and none of the desktop's decoration.
+ * Effects cost battery and frames on a phone; a still black background costs nothing.
+ */
+html.zuno-phone {
+  --color-background: #000 !important;
+  --window-radius: 0px !important;
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.zuno-phone,
+html.zuno-phone body {
+  background: #000;
+  overscroll-behavior: none;
+}
+
+/* Below the status bar and above the gesture bar when the app draws edge to edge. */
+html.zuno-phone .h-screen {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-sizing: border-box;
+}
+
+/* The cover-art wash and other ambient decoration; the music video (data-fx="video") stays. */
+html.zuno-phone [data-fx="ambient"] {
+  display: none !important;
+}
+
+/* No blur passes or fades: each one is extra GPU work for every frame. */
+html.zuno-phone * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition-duration: 0s !important;
+}
+
+html.zuno-phone ::-webkit-scrollbar {
+  display: none;
+}
+
+/* A shorter video header: a phone screen is mostly height, and the page sits on top of it. */
+html.zuno-phone [data-fx="video"] {
+  height: 15rem !important;
+}

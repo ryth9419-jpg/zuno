@@ -2810,6 +2810,7 @@ async fn sign_in_youtube_music(
     result
 }
 
+#[cfg(desktop)]
 fn poll_for_sign_in(
     app: &tauri::AppHandle,
     jar: &YoutubeCookieJar,
