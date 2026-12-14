@@ -11,7 +11,7 @@ export function PhoneTransport() {
   );
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
   return (
-    <div className="flex shrink-0 items-center gap-1" onClick={stop}>
+    <div className="flex shrink-0 items-center gap-6" onClick={stop}>
       <button type="button" className={BUTTON} disabled={!hasTrack} aria-label="Previous track"
         onClick={() => void playerController.skipToPrevious()}>
         <SkipPreviousIcon size={22} />

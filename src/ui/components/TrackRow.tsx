@@ -4,9 +4,11 @@ import {
   useRef,
   type ComponentPropsWithoutRef,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { IS_PHONE } from "../../internal/phone";
 import { propsEqualIgnoringHandlers } from "../../internal/propsEqual";
 import { Tooltip } from "@/components/motion/tooltip";
 import { CheckActiveIcon, CheckIcon, DislikeActiveIcon, DislikeIcon, DownloadIcon, HeartActiveIcon, HeartIcon, ListIcon, PlaylistAddIcon, PlayActiveIcon } from "@/ui/icons";
@@ -416,6 +418,64 @@ export const TrackRow = memo(function TrackRow({
   );
   const handleToggleSelected = useCallback(() => handlersRef.current.onToggleSelected?.(), []);
 
+  /*
+   * Android: hold a finger on a song for its menu (Download, Add to queue, ...); a tap plays it.
+   * Done here rather than with the browser's own long-press, which a WebView may spend on text
+   * selection instead.
+   */
+  const longPressRef = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
+  const phoneHandlers = IS_PHONE && onContextMenu
+    ? {
+      onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        buttonProps.onPointerDown?.(event);
+        const { clientX, clientY } = event;
+        if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+        const press = { x: clientX, y: clientY, fired: false, timer: 0 };
+        press.timer = window.setTimeout(() => {
+          press.fired = true;
+          navigator.vibrate?.(15);
+          handlersRef.current.onContextMenu?.({
+            clientX,
+            clientY,
+            preventDefault() {},
+            stopPropagation() {},
+          } as unknown as MouseEvent<HTMLElement>);
+        }, 450);
+        longPressRef.current = press;
+      },
+      onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        buttonProps.onPointerMove?.(event);
+        const press = longPressRef.current;
+        if (press && !press.fired && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) {
+          window.clearTimeout(press.timer);
+          longPressRef.current = null;
+        }
+      },
+      onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        buttonProps.onPointerUp?.(event);
+        const press = longPressRef.current;
+        if (press && !press.fired) {
+          window.clearTimeout(press.timer);
+          longPressRef.current = null;
+        }
+      },
+      onPointerCancel: (event: ReactPointerEvent<HTMLButtonElement>) => {
+        buttonProps.onPointerCancel?.(event);
+        if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+        longPressRef.current = null;
+      },
+    }
+    : null;
+  const handleRowClick = (event: MouseEvent<HTMLElement>) => {
+    // The click that ends a long press opened the menu; it must not also play the song.
+    if (longPressRef.current?.fired) {
+      longPressRef.current = null;
+      event.preventDefault();
+      return;
+    }
+    handleSelect(event);
+  };
+
   /* Whether this list does multi-select at all. Browse and search rows do not pass a handler,
      and must keep their play-on-hover glyph rather than gain a checkbox that does nothing. */
   const canSelect = Boolean(onToggleSelected);
@@ -424,11 +484,17 @@ export const TrackRow = memo(function TrackRow({
   return (
     <button
       {...buttonProps}
+      {...phoneHandlers}
       type="button"
-      onClick={handleSelect}
+      onClick={handleRowClick}
       /* Kept conditional: whether the prop was supplied still decides whether a handler is
-         attached at all, only its identity is ignored. */
-      onContextMenu={onContextMenu ? handleContextMenu : undefined}
+         attached at all, only its identity is ignored. On Android the long press above opens
+         the menu, so the browser's own is swallowed. */
+      onContextMenu={
+        phoneHandlers
+          ? (event) => event.preventDefault()
+          : onContextMenu ? handleContextMenu : undefined
+      }
       aria-current={isCurrent ? "true" : undefined}
       className={cn(
         "group/row relative flex w-full items-center gap-3  px-2 py-1.5 text-left",

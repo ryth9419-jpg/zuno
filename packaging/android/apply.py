@@ -7,6 +7,14 @@ here = pathlib.Path(__file__).parent
 shutil.copy(here / "MainActivity.kt", package_dir / "MainActivity.kt")
 shutil.copy(here / "ZunoMedia.kt", package_dir / "ZunoMedia.kt")
 
+# Zuno's ghost launcher icon (src-tauri/icons/android), in place of the default Tauri one.
+icons = pathlib.Path("src-tauri/icons/android")
+for source in icons.rglob("*"):
+    if source.is_file():
+        target = root / "res" / source.relative_to(icons)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(source, target)
+
 manifest = root / "AndroidManifest.xml"
 text = manifest.read_text()
 permissions = [

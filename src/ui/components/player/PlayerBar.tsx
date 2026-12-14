@@ -190,12 +190,14 @@ export function PlayerBar({ onToggleLyrics, onToggleQueue, isQueueOpen, onConnec
         {(IS_PHONE || !compactPlayerBar) && <SeekBar />}
 
         {IS_PHONE ? (
-          // Android: the song (tap it for lyrics and the video) and three buttons.
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="min-w-0 flex-1">
+          // Android: the song (tap it for lyrics and the video), then the three buttons centred.
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="min-w-0">
               <TrackInfo />
             </div>
-            <PhoneTransport />
+            <div className="flex justify-center">
+              <PhoneTransport />
+            </div>
           </div>
         ) : (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4">

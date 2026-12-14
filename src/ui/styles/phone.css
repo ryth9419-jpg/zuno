@@ -39,7 +39,38 @@ html.zuno-phone ::-webkit-scrollbar {
   display: none;
 }
 
-/* A shorter video header: a phone screen is mostly height, and the page sits on top of it. */
+/* The video header: full width, taller, and only fading out near its bottom edge. */
 html.zuno-phone [data-fx="video"] {
-  height: 15rem !important;
+  height: 21rem !important;
+  -webkit-mask-image: linear-gradient(to bottom, black 72%, transparent) !important;
+  mask-image: linear-gradient(to bottom, black 72%, transparent) !important;
+}
+html.zuno-phone [data-fx="video"] > div,
+html.zuno-phone [data-fx="video"] > video {
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  transform: none !important;
+}
+html.zuno-phone [data-fx="video"] > video {
+  object-fit: cover;
+}
+
+/*
+ * Song rows keep their download/add buttons invisible until hovered, but a finger "hovers" by
+ * tapping, so a tap on the right of a row downloaded the song. On a phone they are gone: a tap
+ * plays, and holding a finger on the song opens its menu (with Download).
+ */
+html.zuno-phone [class~="opacity-0"][class*="group-hover/row:opacity-100"] {
+  display: none !important;
+}
+
+/* Holding a finger down opens Zuno's menu, not the WebView's text selection. */
+html.zuno-phone button,
+html.zuno-phone [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
