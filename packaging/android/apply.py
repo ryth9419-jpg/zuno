@@ -15,6 +15,19 @@ for source in icons.rglob("*"):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(source, target)
 
+# Android crops the icon's foreground to a shape and zooms it; the ghost filled the whole tile and
+# lost its edges. An inset keeps it inside the visible area with a margin.
+adaptive = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/ic_launcher_background"/>
+  <foreground>
+    <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="18%"/>
+  </foreground>
+</adaptive-icon>
+"""
+for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+    (root / "res" / "mipmap-anydpi-v26" / name).write_text(adaptive)
+
 manifest = root / "AndroidManifest.xml"
 text = manifest.read_text()
 permissions = [
