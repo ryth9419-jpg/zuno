@@ -75,7 +75,7 @@ object ZunoMedia {
         }
     }
 
-    private inner class Bridge {
+    private class Bridge {
         @JavascriptInterface
         fun update(json: String) {
             val data = try { JSONObject(json) } catch (_: Exception) { return }
