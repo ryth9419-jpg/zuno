@@ -79,11 +79,11 @@ object ZunoMedia {
         @JavascriptInterface
         fun update(json: String) {
             val data = try { JSONObject(json) } catch (_: Exception) { return }
-            main.post { apply(data) }
+            main.post { applyState(data) }
         }
     }
 
-    private fun apply(data: JSONObject) {
+    private fun applyState(data: JSONObject) {
         val context = appContext ?: return
         val session = session ?: return
         title = data.optString("title")
