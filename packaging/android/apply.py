@@ -1,0 +1,29 @@
+"""Adds Zuno's Android pieces to the project `tauri android init` generates (run from the repo root)."""
+import pathlib, re, shutil, sys
+
+root = pathlib.Path("src-tauri/gen/android/app/src/main")
+package_dir = next(root.joinpath("java").rglob("MainActivity.kt")).parent
+here = pathlib.Path(__file__).parent
+shutil.copy(here / "MainActivity.kt", package_dir / "MainActivity.kt")
+shutil.copy(here / "ZunoMedia.kt", package_dir / "ZunoMedia.kt")
+
+manifest = root / "AndroidManifest.xml"
+text = manifest.read_text()
+permissions = [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    "android.permission.WAKE_LOCK",
+    "android.permission.POST_NOTIFICATIONS",
+]
+for permission in permissions:
+    if permission not in text:
+        text = text.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
+service = '<service android:name=".ZunoMediaService" android:exported="false" android:foregroundServiceType="mediaPlayback" />'
+if "ZunoMediaService" not in text:
+    text = text.replace("</application>", f"    {service}\n    </application>", 1)
+# Saved songs and videos are served from a local http://127.0.0.1 server inside the app.
+text = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', text)
+if "usesCleartextTraffic" not in text:
+    text = text.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+manifest.write_text(text)
+print("patched", package_dir, manifest)

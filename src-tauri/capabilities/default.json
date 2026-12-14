@@ -1,7 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main and mini-player windows. Remote access is only the app's own localhost origin (release builds serve the UI from it).",
+  "description": "Desktop: main and mini-player windows. Remote access is only the app's own localhost origin (release builds serve the UI from it).",
+  "platforms": [
+    "linux",
+    "macOS",
+    "windows"
+  ],
   "windows": [
     "main",
     "mini-player"

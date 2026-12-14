@@ -1,0 +1,89 @@
+# Builds the modded Zuno for Android and publishes the APK on this fork's "android-latest"
+# release. Phones: arm64 (most) and 32-bit ARM (older / Android Go).
+name: Build Android APK (mod)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "landing/**", "zuno-mod-source/**", "packaging/linux/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-android-mod
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: android
+
+      - run: npm ci
+
+      - name: Generate the Android project
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android init --ci
+          python3 packaging/android/apply.py
+
+      - name: Build APK
+        run: npx tauri android build --apk --target aarch64 --target armv7
+
+      - name: Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unsigned=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -n 1)
+          test -n "$unsigned"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.jks
+            pass="$KEYSTORE_PASSWORD"
+          else
+            # No permanent key on this fork yet: a one-off key. Installs fine, but the next
+            # build can't update it in place (Android needs the same key for updates).
+            echo "::warning::ANDROID_KEYSTORE_B64 is not set; signing with a temporary key"
+            pass=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore release.jks -alias zuno -keyalg RSA -keysize 2048 \
+              -validity 20000 -storepass "$pass" -keypass "$pass" -dname "CN=Zuno mod" >/dev/null
+          fi
+          "$tools/zipalign" -f -p 4 "$unsigned" aligned.apk
+          "$tools/apksigner" sign --ks release.jks --ks-key-alias zuno --ks-pass "pass:$pass" \
+            --key-pass "pass:$pass" --out Zuno-mod.apk aligned.apk
+          "$tools/apksigner" verify Zuno-mod.apk
+          rm -f release.jks
+
+      - name: Publish to the android-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view android-latest >/dev/null 2>&1 || \
+            gh release create android-latest --prerelease --title "Zuno mod for Android (latest build)" \
+              --notes "Unofficial modded Zuno for Android. Not affiliated with the original project."
+          gh release upload android-latest Zuno-mod.apk --clobber
+          gh release edit android-latest --notes "Unofficial modded Zuno for Android, built from commit ${GITHUB_SHA::7}. Not affiliated with the original project."

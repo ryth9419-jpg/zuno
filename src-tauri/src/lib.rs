@@ -48,10 +48,13 @@ mod windows_media;
 #[cfg(target_os = "linux")]
 mod linux_media;
 
+#[cfg(desktop)]
 mod audio;
 mod process_memory;
 mod discord_rpc;
+#[cfg(desktop)]
 mod equalizer;
+#[cfg(desktop)]
 mod opus_source;
 mod lastfm;
 
@@ -1692,6 +1695,7 @@ fn set_webview_memory_low(window: &tauri::WebviewWindow, low: bool) {
 #[cfg(not(windows))]
 fn set_webview_memory_low(_window: &tauri::WebviewWindow, _low: bool) {}
 
+#[cfg(desktop)]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         set_webview_memory_low(&window, false);
@@ -1701,6 +1705,7 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+#[cfg(desktop)]
 /// Hides to the tray when the user asked for that, otherwise exits.
 ///
 /// Both the titlebar close button and the OS close request come through here so they cannot
@@ -1719,12 +1724,14 @@ fn close_or_hide_main_window(app: &tauri::AppHandle) {
 }
 
 // The tray only exists to bring back a hidden window, so it follows minimize-to-tray (#145).
+#[cfg(desktop)]
 fn set_tray_visible(app: &tauri::AppHandle, visible: bool) {
     if let Some(tray) = app.tray_by_id("main-tray") {
         let _ = tray.set_visible(visible);
     }
 }
 
+#[cfg(desktop)]
 fn build_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{TrayIconBuilder, TrayIconEvent};
@@ -2560,6 +2567,7 @@ fn decode_slot_id_bytes(slot_id: &str) -> [u8; 16] {
     bytes
 }
 
+#[cfg(desktop)]
 /// Builds the sign-in webview on one account slot's own storage partition.
 ///
 /// Every slot — including a brand new candidate one about to attempt an interactive sign-in —
@@ -2691,6 +2699,7 @@ fn build_login_window(
     Ok(page)
 }
 
+#[cfg(desktop)]
 /// Clears a stored account's own webview partition, e.g. when it is removed or when an
 /// interactive sign-in's throwaway candidate partition went unused (it matched an
 /// already-stored identity instead of becoming a new slot).
@@ -2714,6 +2723,7 @@ fn remove_login_partition(app: &tauri::AppHandle, slot_id: &str) {
     let _ = page.window().close();
 }
 
+#[cfg(desktop)]
 /// The session cookie as the login webview currently holds it, if it holds one at all.
 fn harvest_session_cookie(
     window: &tauri::Webview,
@@ -2768,6 +2778,7 @@ struct SignInResult {
     slot_id: String,
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn sign_in_youtube_music(
     app: tauri::AppHandle,
@@ -2872,6 +2883,7 @@ fn poll_for_sign_in(
     })
 }
 
+#[cfg(desktop)]
 /// Renews the session from the sign-in partition without involving the user.
 ///
 /// Navigates to `YOUTUBE_LOGIN_URL` — the same Google entry point the interactive sign-in uses,
@@ -4511,6 +4523,7 @@ async fn fill_media_buffer(
  * with "missing field `mime_type`". `rename_all_fields` would also work; this spells it out per
  * variant so a serde downgrade cannot quietly take it away again.
  */
+#[cfg(desktop)]
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 enum NativeAudioSource {
@@ -4543,6 +4556,7 @@ enum NativeAudioSource {
  * since died, been skipped, or already played out — is now free to abandon instead of running
  * its retries and fallback to completion.
  */
+#[cfg(desktop)]
 fn open_native_audio_reader(
     app: &tauri::AppHandle,
     track_id: &str,
@@ -4620,6 +4634,7 @@ fn open_native_audio_reader(
  * selection which produced the very URL being fetched, so it cannot drift, and sniffing it would
  * mean waiting on the network before choosing a decoder.
  */
+#[cfg(desktop)]
 fn sniffed_mime(
     file: &mut File,
     declared: String,
@@ -4646,6 +4661,7 @@ fn sniffed_mime(
  * codec symphonia cannot handle still pulled its whole body over the network — and, worse, held
  * `PLAYBACK_FILL_LOCK` while doing it, so every refusal delayed the next real load.
  */
+#[cfg(desktop)]
 struct NativeAudioReader {
     /// `MediaSource` is `Read + Seek + Send + Sync` plus a length — exactly what symphonia's
     /// probe needs and a superset of what rodio's decoder does, so one box serves both.
@@ -4668,6 +4684,7 @@ struct NativeAudioReader {
  * the container header, and for a stream that means waiting on the network. Doing it here keeps
  * the audio thread free to go on reporting the position of the track that is still playing.
  */
+#[cfg(desktop)]
 #[tauri::command]
 async fn native_audio_load(
     app: tauri::AppHandle,
@@ -4781,6 +4798,7 @@ async fn native_audio_load(
  * The duration is read *before* wrapping: it is what the caller reports back to the frontend,
  * and reading it through two adapters is one more place for it to go missing.
  */
+#[cfg(desktop)]
 fn equalized<S>(source: S, loudness_db: Option<f32>) -> (audio::BoxedSource, Option<f64>)
 where
     S: rodio::Source + Send + 'static,
@@ -4792,6 +4810,7 @@ where
     (Box::new(shaped) as audio::BoxedSource, duration)
 }
 
+#[cfg(desktop)]
 /// Volume normalisation from each track's measured loudness. Applies immediately, and never
 /// starts the audio thread.
 #[tauri::command]
@@ -4799,6 +4818,7 @@ fn native_audio_set_normalization(enabled: bool) {
     equalizer::set_normalize(enabled);
 }
 
+#[cfg(desktop)]
 /// The ten band gains and the preamp, in dB. Applies to whatever is playing, immediately.
 #[tauri::command(async)]
 fn native_audio_set_equalizer(preamp_db: f32, bands_db: Vec<f32>) -> Result<(), CommandError> {
@@ -4816,6 +4836,7 @@ fn native_audio_set_equalizer(preamp_db: f32, bands_db: Vec<f32>) -> Result<(), 
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_play(state: tauri::State<'_, audio::NativeAudio>) -> Result<(), CommandError> {
     audio::request(&state, audio::Command::Play)
@@ -4823,16 +4844,19 @@ fn native_audio_play(state: tauri::State<'_, audio::NativeAudio>) -> Result<(), 
         .map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_pause(state: tauri::State<'_, audio::NativeAudio>) -> Result<(), CommandError> {
     state.send(audio::Command::Pause).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_stop(state: tauri::State<'_, audio::NativeAudio>) -> Result<(), CommandError> {
     state.send(audio::Command::Stop).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_seek(
     state: tauri::State<'_, audio::NativeAudio>,
@@ -4843,6 +4867,7 @@ fn native_audio_seek(
         .map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_set_volume(
     state: tauri::State<'_, audio::NativeAudio>,
@@ -4854,6 +4879,7 @@ fn native_audio_set_volume(
         .map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Playback speed, which keeps pitch, and pitch as a frequency ratio, which keeps speed.
 #[tauri::command(async)]
 fn native_audio_set_rate(
@@ -4865,6 +4891,7 @@ fn native_audio_set_rate(
     state.send(command).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Hands playback to the standby deck, over an equal-power crossfade when `fade_ms` is above
 /// zero and in a single step when it is not. False means nothing was preloaded and the caller
 /// should load normally.
@@ -4882,6 +4909,7 @@ fn native_audio_transition(
     .map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_has_standby(
     state: tauri::State<'_, audio::NativeAudio>,
@@ -4891,6 +4919,7 @@ fn native_audio_has_standby(
         .map_err(cache_error)
 }
 
+#[cfg(desktop)]
 #[tauri::command(async)]
 fn native_audio_drop_standby(
     state: tauri::State<'_, audio::NativeAudio>,
@@ -4898,6 +4927,7 @@ fn native_audio_drop_standby(
     state.send(audio::Command::DropStandby).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Abandons the active deck's load without touching a standby that may already hold the next
 /// track. See `Command::DropActive`.
 #[tauri::command(async)]
@@ -4907,6 +4937,7 @@ fn native_audio_drop_active(
     state.send(audio::Command::DropActive).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Arms the audio thread to start the standby itself when this track runs dry. See
 /// `Command::QueueNext`; `None` disarms.
 #[tauri::command(async)]
@@ -4917,12 +4948,14 @@ fn native_audio_queue_next(
     state.send(audio::Command::QueueNext(track_id)).map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Devices cpal can currently see, for the output-device picker in Settings.
 #[tauri::command(async)]
 fn native_audio_list_output_devices() -> Result<Vec<audio::AudioOutputDevice>, CommandError> {
     audio::list_output_devices().map_err(cache_error)
 }
 
+#[cfg(desktop)]
 /// Switches the device the Rust engine plays to, by the `id` `native_audio_list_output_devices`
 /// reported. `id: None` is the OS default. See `NativeAudio::set_output_device` for what this
 /// does before playback has started versus during it — the latter clears both decks, so the
@@ -4933,6 +4966,33 @@ fn native_audio_set_output_device(
     id: Option<String>,
 ) -> Result<(), CommandError> {
     state.set_output_device(id).map_err(cache_error)
+}
+
+/*
+ * Android stand-ins for the desktop-only pieces above. The phone build has no tray, no second
+ * window (so no Google sign-in for now) and plays everything in the WebView.
+ */
+#[cfg(mobile)]
+fn set_tray_visible(_app: &tauri::AppHandle, _visible: bool) {}
+
+#[cfg(mobile)]
+fn close_or_hide_main_window(app: &tauri::AppHandle) {
+    app.exit(0);
+}
+
+#[cfg(mobile)]
+fn remove_login_partition(_app: &tauri::AppHandle, _slot_id: &str) {}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn sign_in_youtube_music() -> Result<SignInResult, CommandError> {
+    Err(cache_error("Signing in isn't available in the Android version yet"))
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+async fn refresh_youtube_music_cookie() -> Result<Option<String>, CommandError> {
+    Ok(None)
 }
 
 /// Rejects targets a compromised renderer could use to reach the machine or its LAN.
@@ -5145,7 +5205,10 @@ pub fn run() {
     #[allow(unused_mut)]
     let mut context = tauri::generate_context!();
     #[allow(unused_mut)]
-    let mut builder = tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    {
+        builder = builder
         /*
          * First among plugins, per the plugin's own docs — it is the one deciding whether this
          * process gets to keep running at all, so everything else registering a window, a tray
@@ -5160,18 +5223,21 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             show_main_window(app);
         }))
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder = builder
         .manage(CacheLock(Mutex::new(None)))
         .manage(AppSettings::default())
         .manage(AccountStoreLock(Mutex::new(())))
         .manage(YoutubeCookieJar(Mutex::new(CookieJarState::default())))
         .manage(discord_manager)
-        .plugin(tauri_plugin_autostart::Builder::new().build())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init());
 
-    #[cfg(not(debug_assertions))]
+    // The desktop app serves its UI from localhost so YouTube's embed accepts the origin.
+    #[cfg(all(desktop, not(debug_assertions)))]
     {
         let port = ui_port();
         let url: url::Url = format!("http://localhost:{}", port)
@@ -5190,7 +5256,7 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     let builder = builder.manage(linux_media::LinuxMediaSession::new());
 
-    builder
+    let builder = builder
         .manage(LocalAudioWatcher(Mutex::new(None)))
         .setup(|app| {
             /*
@@ -5198,6 +5264,7 @@ pub fn run() {
              * them on the first command. A listener on the IFrame engine should never claim a
              * handle from the OS mixer for a decoder they will not use.
              */
+            #[cfg(desktop)]
             app.manage(audio::NativeAudio::new(app.handle().clone()));
             // Before the log is initialised, so a first run after the rename still logs to
             // the directory the user's settings were just restored into.
@@ -5207,6 +5274,7 @@ pub fn run() {
                 std::eprintln!("[internal][tauri][warn] {}", error.message);
             }
             // A missing or outdated WebView2 is the usual cause of a window that never paints.
+            #[cfg(desktop)]
             match tauri::webview_version() {
                 Ok(version) => eprintln!("[internal][tauri][info] webview version={version}"),
                 Err(error) => eprintln!("[internal][tauri][warn] webview version unavailable: {error}"),
@@ -5214,13 +5282,17 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             linux_media::mirror_volume(app.handle());
             // Always built, so toggling the setting takes effect without a restart.
-            if let Err(error) = build_tray(app.handle()) {
-                std::eprintln!("[internal][tauri][warn] tray unavailable: {error}");
+            #[cfg(desktop)]
+            {
+                if let Err(error) = build_tray(app.handle()) {
+                    std::eprintln!("[internal][tauri][warn] tray unavailable: {error}");
+                }
+                set_tray_visible(app.handle(), minimize_to_tray_enabled(app.handle()));
             }
-            set_tray_visible(app.handle(), minimize_to_tray_enabled(app.handle()));
             Ok(())
-        })
-        .on_window_event(move |window, event| match event {
+        });
+    #[cfg(desktop)]
+    let builder = builder.on_window_event(move |window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 eprintln!(
                     "[internal][tauri][info] window close requested label={}",
@@ -5280,7 +5352,8 @@ pub fn run() {
                 }
             }
             _ => {}
-        })
+        });
+    builder
         .invoke_handler(tauri::generate_handler![
             desktop_environment,
             quit_app,
@@ -5302,21 +5375,37 @@ pub fn run() {
             offline_artwork_save,
             offline_artwork,
             offline_audio_prune,
+            #[cfg(desktop)]
             native_audio_load,
+            #[cfg(desktop)]
             native_audio_play,
+            #[cfg(desktop)]
             native_audio_pause,
+            #[cfg(desktop)]
             native_audio_stop,
+            #[cfg(desktop)]
             native_audio_seek,
+            #[cfg(desktop)]
             native_audio_set_volume,
+            #[cfg(desktop)]
             native_audio_set_rate,
+            #[cfg(desktop)]
             native_audio_transition,
+            #[cfg(desktop)]
             native_audio_has_standby,
+            #[cfg(desktop)]
             native_audio_drop_standby,
+            #[cfg(desktop)]
             native_audio_drop_active,
+            #[cfg(desktop)]
             native_audio_queue_next,
+            #[cfg(desktop)]
             native_audio_set_equalizer,
+            #[cfg(desktop)]
             native_audio_set_normalization,
+            #[cfg(desktop)]
             native_audio_list_output_devices,
+            #[cfg(desktop)]
             native_audio_set_output_device,
             media_server_release,
             proxy_http_request,
