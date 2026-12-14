@@ -39,19 +39,28 @@ html.zuno-phone ::-webkit-scrollbar {
   display: none;
 }
 
-/* The video header: full width, taller, and only fading out near its bottom edge. */
+/*
+ * The video header: the full screen width at the video's own 16:9 shape, so nothing is cropped
+ * or letterboxed, with only its bottom edge fading into the page.
+ */
 html.zuno-phone [data-fx="video"] {
-  height: 21rem !important;
-  -webkit-mask-image: linear-gradient(to bottom, black 72%, transparent) !important;
-  mask-image: linear-gradient(to bottom, black 72%, transparent) !important;
+  height: calc(100vw * 9 / 16) !important;
+  -webkit-mask-image: linear-gradient(to bottom, black 80%, transparent) !important;
+  mask-image: linear-gradient(to bottom, black 80%, transparent) !important;
 }
+/* Both players (the saved copy, and YouTube's stream on a first play) fill that box exactly. */
 html.zuno-phone [data-fx="video"] > div,
-html.zuno-phone [data-fx="video"] > video {
+html.zuno-phone [data-fx="video"] > video,
+html.zuno-phone [data-fx="video"] iframe {
+  position: absolute !important;
   inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
   width: 100% !important;
   height: 100% !important;
   min-width: 0 !important;
   min-height: 0 !important;
+  max-width: none !important;
   transform: none !important;
 }
 html.zuno-phone [data-fx="video"] > video {
