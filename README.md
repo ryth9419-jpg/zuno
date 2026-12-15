@@ -46,6 +46,8 @@ suggestions to the original project. Every change is a setting you can switch of
   back online.
 - **Auto-download songs you play 5+ times.** There's a tick box and a progress bar at the bottom
   left of the player.
+- **Import a list:** paste a list of songs (one per line) on the Downloads page, check what
+  it found, and download them all at once.
 - **Downloads page:** sort by *Most played*, *Recently played* or *Newest downloads*, with play
   counts and when each song was last played. The app opens on Downloads.
 - **Music video in the header of every page.** It finds the song's real music video, plays it

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { SpinnerSteps } from "@/components/motion/loader";
-import { ArrowLeftIcon, DownloadIcon, PlayIcon, ShuffleIcon } from "@/ui/icons";
+import { ArrowLeftIcon, DownloadIcon, ListIcon, PlayIcon, ShuffleIcon } from "@/ui/icons";
+import { ImportListDialog } from "../components/ImportListDialog";
 import { playDownloads } from "../downloadsPlayback";
 import type {
   Album,
@@ -120,6 +121,7 @@ export function BrowsePage({
   const [page, setPage] = useState<BrowsePageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const { currentTrackId, isPlaying } = useNowPlaying();
   const { openTrackMenu, openPlaylistPicker } = useTrackContextMenu();
 
@@ -246,6 +248,16 @@ export function BrowsePage({
                     ))}
                   </div>
                 )}
+                {/* Paste a list of songs and download them all. */}
+                <button
+                  type="button"
+                  onClick={() => setImportOpen(true)}
+                  className="flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <ListIcon size={16} aria-hidden="true" />
+                  Import list
+                </button>
+                {importOpen && <ImportListDialog onClose={() => setImportOpen(false)} />}
                 {downloads.length > 0 && (
                   <>
                     <button
