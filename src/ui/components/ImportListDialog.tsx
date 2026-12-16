@@ -51,6 +51,28 @@ export function ImportListDialog({ onClose }: { onClose: () => void }) {
     }, controller.signal);
   };
 
+  /** Searches the missing lines again (YouTube may have refused them the first time). */
+  const retryMissing = () => {
+    if (!lines) return;
+    const missing = lines.map((_, index) => index).filter((index) => results[index]?.quality === "none");
+    if (missing.length === 0) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setResults((previous) => previous.map((result, index) => (missing.includes(index) ? null : result)));
+    void findSongs(missing.map((index) => lines[index]), (position, result) => {
+      const index = missing[position];
+      setResults((previous) => {
+        const next = previous.slice();
+        next[index] = result;
+        return next;
+      });
+      if (result.quality === "good" && result.match && getOfflineStatus(result.match.id) === "absent") {
+        setTicked((previous) => new Set(previous).add(index));
+      }
+    }, controller.signal);
+  };
+
   const toggle = (index: number) =>
     setTicked((previous) => {
       const next = new Set(previous);
@@ -198,9 +220,19 @@ export function ImportListDialog({ onClose }: { onClose: () => void }) {
               >
                 Edit list
               </button>
-              <span className="text-sm text-muted-foreground">
-                {queuedCount !== null ? `${queuedCount} added to downloads` : ""}
-              </span>
+              {!searching && counts.none > 0 ? (
+                <button
+                  type="button"
+                  onClick={retryMissing}
+                  className="rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground"
+                >
+                  Retry {counts.none} missing
+                </button>
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  {queuedCount !== null ? `${queuedCount} added to downloads` : ""}
+                </span>
+              )}
               <button
                 type="button"
                 disabled={ticked.size === 0}

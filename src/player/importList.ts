@@ -27,6 +27,7 @@ export function parseSongList(text: string): string[] {
       .replace(/[([]?\b\d{1,2}:\d{2}(?::\d{2})?\b[)\]]?\s*$/, "")
       .replace(/\s+/g, " ")
       .replace(/["“”]/g, "")
+      .replace(/[‘’`´]/g, "'")
       .trim();
     if (line.length < 2) continue;
     const key = line.toLocaleLowerCase();
@@ -68,12 +69,31 @@ function score(line: string, candidate: Track): number {
   return found * 0.6 + titleCovered * 0.4;
 }
 
-async function findOne(text: string): Promise<ImportLine> {
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/*
+ * A refused or failed search comes back empty, which looks exactly like "no such song". So an
+ * empty answer is retried after a pause, then tried again with the line simplified (dashes and
+ * brackets removed), before the line counts as missing.
+ */
+async function searchSongs(text: string, signal: AbortSignal): Promise<Track[]> {
+  const simple = text.replace(/[-–—:|/\\()[\]]+/g, " ").replace(/\s+/g, " ").trim();
+  const attempts = [text, text, simple, simple];
+  for (let attempt = 0; attempt < attempts.length; attempt++) {
+    if (signal.aborted) return [];
+    if (attempt > 0) await wait(800 * attempt);
+    const results = await libraryController.searchCategory(attempts[attempt], "song");
+    if (results.tracks.length > 0) return results.tracks;
+  }
+  return [];
+}
+
+async function findOne(text: string, signal: AbortSignal): Promise<ImportLine> {
   try {
-    const results = await libraryController.searchCategory(text, "song");
+    const tracks = await searchSongs(text, signal);
     let best: Track | null = null;
     let bestScore = 0;
-    for (const candidate of results.tracks.slice(0, 8)) {
+    for (const candidate of tracks.slice(0, 8)) {
       const value = score(text, candidate);
       // Equal scores keep the earlier result: YouTube's own ranking breaks ties.
       if (value > bestScore + 0.001) {
@@ -103,9 +123,12 @@ export async function findSongs(
     while (!signal.aborted) {
       const index = next++;
       if (index >= lines.length) return;
-      onResult(index, await findOne(lines[index]));
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      const result = await findOne(lines[index], signal);
+      if (signal.aborted) return;
+      onResult(index, result);
+      await wait(350);
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  // Two at a time: more than that and YouTube starts refusing some of the searches.
+  await Promise.all([worker(), worker()]);
 }
